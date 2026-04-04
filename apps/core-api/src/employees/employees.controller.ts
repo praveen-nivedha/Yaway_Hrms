@@ -33,4 +33,14 @@ export class EmployeesController {
   update(@Param('id') id: string, @Req() req: any, @Body() dto: UpdateEmployeeDto) {
     return this.employeesService.update(id, req.user.organizationId, dto);
   }
+
+  @Post(':id/face')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
+  async registerFace(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() body: { imageBase64: string },
+  ) {
+    return this.employeesService.registerFace(id, req.user.organizationId, body.imageBase64);
+  }
 }

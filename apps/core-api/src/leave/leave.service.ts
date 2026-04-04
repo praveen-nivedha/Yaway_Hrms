@@ -7,10 +7,14 @@ import { RejectLeaveDto } from './dto/reject-leave.dto';
 import { CreateHolidayDto } from './dto/create-holiday.dto';
 import { SetWorkweekPolicyDto } from './dto/create-workweek-policy.dto';
 import { AttendanceStatus, LeaveStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class LeaveService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
   // --- LeaveType CRUD ---
   async findAllTypes(organizationId: string) {
@@ -155,6 +159,29 @@ export class LeaveService {
     });
 
     await this.createOnLeaveAttendanceRecords(organizationId, leaveReq.employeeId, leaveReq.startDate, leaveReq.endDate);
+
+    // Notify employee of approval
+    const emp = await this.prisma.employee.findUnique({
+      where: { id: leaveReq.employeeId },
+      include: { user: true, leaveRequests: false },
+    });
+    const lt = await this.prisma.leaveType.findUnique({ where: { id: leaveReq.leaveTypeId } });
+    if (emp?.user?.email) {
+      await this.notificationsService.publish(
+        organizationId,
+        emp.id,
+        'LEAVE_APPROVED',
+        'EMAIL',
+        { email: emp.user.email, name: `${emp.firstName} ${emp.lastName}` },
+        {
+          leaveType: lt?.name ?? leaveReq.leaveTypeId,
+          startDate: leaveReq.startDate.toISOString().split('T')[0],
+          endDate: leaveReq.endDate.toISOString().split('T')[0],
+          totalDays: leaveReq.totalDays,
+        },
+      ).catch(() => {}); // fire-and-forget, don't fail the approval
+    }
+
     return updated;
   }
 

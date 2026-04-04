@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
+import { Injectable, NotFoundException, ConflictException, ForbiddenException, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceVerificationService } from './attendance-verification.service';
+import { FaceService } from '../face/face.service';
 import { CreateOfficeNetworkDto } from './dto/create-office-network.dto';
 import { UpdateOfficeNetworkDto } from './dto/update-office-network.dto';
 import { CreateOfficeLocationDto } from './dto/create-office-location.dto';
@@ -11,15 +11,14 @@ import { CreateKioskDeviceDto } from './dto/create-kiosk-device.dto';
 import { UpdateKioskDeviceDto } from './dto/update-kiosk-device.dto';
 import { CheckinDto } from './dto/checkin.dto';
 import { AttendanceMode, AttendanceStatus } from '@prisma/client';
-import { firstValueFrom } from 'rxjs';
 
 @Injectable()
 export class AttendanceService {
   constructor(
     private prisma: PrismaService,
-    private httpService: HttpService,
     private config: ConfigService,
     private verificationService: AttendanceVerificationService,
+    private faceService: FaceService,
   ) {}
 
   // --- OfficeNetwork ---
@@ -112,21 +111,14 @@ export class AttendanceService {
       throw new ForbiddenException(verification.reason ?? 'Attendance verification failed');
     }
 
-    const faceServiceUrl = this.config.get<string>('FACE_SERVICE_URL', 'http://face-service:8000');
-    let faceConfidence = 0;
-    try {
-      const faceRes = await firstValueFrom(
-        this.httpService.post(`${faceServiceUrl}/face/verify`, {
-          employeeId: employee.id,
-          image: dto.faceImage,
-        }),
-      );
-      faceConfidence = faceRes.data?.confidence ?? 0;
-      if (!faceRes.data?.match) throw new ForbiddenException('Face verification failed');
-    } catch (err: any) {
-      if (err.status === 403) throw err;
-      throw new ForbiddenException('Face service unavailable or verification failed');
+    if (!employee.faceEncoding) {
+      throw new BadRequestException('Employee face not registered. Ask HR to register your face first.');
     }
+    const { matched, confidence } = await this.faceService.verify(dto.faceImage, employee.faceEncoding);
+    if (!matched) {
+      throw new UnauthorizedException(`Face verification failed (confidence: ${confidence})`);
+    }
+    const faceConfidence = confidence;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);

@@ -97,6 +97,17 @@ enum WorklogStatus {
   DONE
 }
 
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
 // ─── Models ──────────────────────────────────────────────
 
 model Organization {
@@ -129,6 +140,7 @@ model Organization {
   generatedPayrolls        GeneratedPayroll[]
   expenses                 Expense[]
   worklogEntries           WorklogEntry[]
+  notificationLogs         NotificationLog[]
 }
 
 model User {
@@ -202,6 +214,7 @@ model Employee {
   expenses              Expense[]
   expenseApprovals      Expense[]                  @relation("ExpenseApprovals")
   worklogEntries        WorklogEntry[]
+  notificationLogs      NotificationLog[]
 
   @@unique([organizationId, employeeCode])
 }
@@ -515,4 +528,21 @@ model WorklogEntry {
 
   organization    Organization  @relation(fields: [organizationId], references: [id])
   employee        Employee      @relation(fields: [employeeId], references: [id])
+}
+
+// ─── Notifications ───────────────────────────────────────
+
+model NotificationLog {
+  id             String              @id @default(uuid())
+  organizationId String
+  employeeId     String?
+  event          String
+  channel        NotificationChannel
+  status         NotificationStatus  @default(QUEUED)
+  error          String?
+  sentAt         DateTime?
+  createdAt      DateTime            @default(now())
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  employee       Employee?           @relation(fields: [employeeId], references: [id])
 }

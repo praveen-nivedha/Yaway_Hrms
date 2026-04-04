@@ -11,6 +11,9 @@ import { LeaveModule } from './leave/leave.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { ExpensesModule } from './expenses/expenses.module';
 import { WorklogModule } from './worklog/worklog.module';
+import { FaceModule } from './face/face.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { DocumentsModule } from './documents/documents.module';
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { WorklogModule } from './worklog/worklog.module';
     PayrollModule,
     ExpensesModule,
     WorklogModule,
+    FaceModule,
+    NotificationsModule,
+    DocumentsModule,
   ],
 })
 export class AppModule {}
