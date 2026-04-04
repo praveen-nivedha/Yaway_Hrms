@@ -205,6 +205,41 @@ export class LeaveService {
     });
   }
 
+  // ─── Phase 6: Business day counting & balance deduction ──
+
+  countBusinessDays(startDate: Date, endDate: Date, holidays: Date[]): number {
+    const holidayStrings = new Set(holidays.map((d) => d.toISOString().slice(0, 10)));
+    let count = 0;
+    const current = new Date(startDate);
+    while (current <= endDate) {
+      const day = current.getDay();
+      const dateStr = current.toISOString().slice(0, 10);
+      if (day !== 0 && day !== 6 && !holidayStrings.has(dateStr)) {
+        count++;
+      }
+      current.setDate(current.getDate() + 1);
+    }
+    return count;
+  }
+
+  async deductLeaveBalance(employeeId: string, leaveTypeId: string, year: number, days: number): Promise<void> {
+    const balance = await this.prisma.leaveBalance.findFirst({
+      where: { employeeId, leaveTypeId, year },
+    });
+    if (!balance || balance.remaining < days) {
+      throw new BadRequestException(
+        `Insufficient leave balance. Available: ${balance?.remaining ?? 0}, Requested: ${days}`,
+      );
+    }
+    await this.prisma.leaveBalance.update({
+      where: { id: balance.id },
+      data: {
+        used: balance.used + days,
+        remaining: balance.remaining - days,
+      },
+    });
+  }
+
   // --- Helpers ---
   private async calculateWorkingDays(organizationId: string, start: Date, end: Date): Promise<number> {
     const workweek = await this.prisma.workweekPolicy.findMany({ where: { organizationId } });
