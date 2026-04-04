@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  HR_ADMIN
+  HR_MANAGER
+  DEPT_HEAD
+  EMPLOYEE
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  ON_LEAVE
+  RESIGNED
+  TERMINATED
+}
+
+enum AttendanceMode {
+  IP_WHITELIST
+  GEO_FENCE
+  KIOSK
+}
+
+// ─── Models ──────────────────────────────────────────────
+
+model Organization {
+  id           String   @id @default(uuid())
+  name         String
+  logo         String?
+  primaryColor String   @default("#1E3A5F")
+  timezone     String   @default("Asia/Kolkata")
+  featureFlags Json     @default("{\"recruitment\":true,\"performance\":true,\"compliance\":true,\"announcements\":true}")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users       User[]
+  departments Department[]
+  employees   Employee[]
+}
+
+model User {
+  id             String   @id @default(uuid())
+  organizationId String
+  email          String   @unique
+  passwordHash   String
+  role           Role
+  employeeId     String?  @unique
+  isActive       Boolean  @default(true)
+  refreshToken   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  employee     Employee?    @relation(fields: [employeeId], references: [id])
+}
+
+model Department {
+  id                    String         @id @default(uuid())
+  organizationId        String
+  name                  String
+  code                  String
+  headEmployeeId        String?
+  defaultAttendanceMode AttendanceMode @default(IP_WHITELIST)
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  employees    Employee[]
+
+  @@unique([organizationId, code])
+}
+
+model Employee {
+  id               String         @id @default(uuid())
+  organizationId   String
+  departmentId     String
+  employeeCode     String
+  firstName        String
+  lastName         String
+  email            String?
+  phone            String?
+  joiningDate      DateTime
+  employmentType   EmploymentType @default(FULL_TIME)
+  status           EmployeeStatus @default(ACTIVE)
+  panNumber        String?
+  aadharNumber     String?
+  pfNumber         String?
+  esiNumber        String?
+  faceEncoding     String?
+  attendanceMode   AttendanceMode @default(IP_WHITELIST)
+  bankAccountNo    String?
+  bankIfsc         String?
+  bankName         String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  department   Department   @relation(fields: [departmentId], references: [id])
+  user         User?
+
+  @@unique([organizationId, employeeCode])
+}
