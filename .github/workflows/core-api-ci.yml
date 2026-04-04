@@ -1,0 +1,81 @@
+name: Core API CI
+
+on:
+  push:
+    paths:
+      - 'apps/core-api/**'
+      - '.github/workflows/core-api-ci.yml'
+  pull_request:
+    paths:
+      - 'apps/core-api/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: yaway_hrms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        working-directory: apps/core-api
+        run: pnpm db:generate
+
+      - name: Run migrations
+        working-directory: apps/core-api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/yaway_hrms_test
+        run: pnpm dlx prisma migrate deploy
+
+      - name: Seed database
+        working-directory: apps/core-api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/yaway_hrms_test
+          JWT_SECRET: ci-test-secret
+          JWT_REFRESH_SECRET: ci-test-refresh-secret
+        run: pnpm db:seed
+
+      - name: Run e2e tests
+        working-directory: apps/core-api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/yaway_hrms_test
+          JWT_SECRET: ci-test-secret
+          JWT_REFRESH_SECRET: ci-test-refresh-secret
+          JWT_EXPIRES_IN: 8h
+          JWT_REFRESH_EXPIRES_IN: 7d
+        run: pnpm test:e2e
+
+      - name: Build
+        working-directory: apps/core-api
+        run: pnpm build
