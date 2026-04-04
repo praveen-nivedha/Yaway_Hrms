@@ -4,10 +4,14 @@ import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { FaceService } from '../face/face.service';
 
 @Injectable()
 export class EmployeesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private faceService: FaceService,
+  ) {}
 
   async findAll(organizationId: string, departmentId?: string) {
     return this.prisma.employee.findMany({
@@ -60,5 +64,12 @@ export class EmployeesService {
       where: { id },
       data: { ...rest, ...(joiningDate ? { joiningDate: new Date(joiningDate) } : {}) },
     });
+  }
+
+  async registerFace(id: string, organizationId: string, imageBase64: string) {
+    await this.findOne(id, organizationId);
+    const encoding = await this.faceService.register(id, imageBase64);
+    await this.prisma.employee.update({ where: { id }, data: { faceEncoding: encoding } });
+    return { success: true, message: 'Face registered successfully' };
   }
 }

@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from './attendance.service';
 import { AttendanceVerificationService } from './attendance-verification.service';
+import { FaceModule } from '../face/face.module';
 
 @Module({
-  imports: [HttpModule, ConfigModule],
+  imports: [ConfigModule, FaceModule],
   controllers: [AttendanceController],
   providers: [AttendanceService, AttendanceVerificationService],
   exports: [AttendanceService, AttendanceVerificationService],
