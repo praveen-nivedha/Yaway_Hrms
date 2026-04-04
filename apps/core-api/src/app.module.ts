@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { OrganizationModule } from './organization/organization.module';
@@ -14,6 +15,7 @@ import { WorklogModule } from './worklog/worklog.module';
 import { FaceModule } from './face/face.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DocumentsModule } from './documents/documents.module';
+import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 
 @Module({
   imports: [
@@ -32,6 +34,9 @@ import { DocumentsModule } from './documents/documents.module';
     FaceModule,
     NotificationsModule,
     DocumentsModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: FeatureFlagGuard },
   ],
 })
 export class AppModule {}
