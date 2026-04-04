@@ -35,6 +35,68 @@ enum AttendanceMode {
   KIOSK
 }
 
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  ON_LEAVE
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum RuleType {
+  ALLOWANCE
+  DEDUCTION
+}
+
+enum TdsRegime {
+  NEW
+  OLD
+}
+
+enum PayrollStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+enum ExpenseCategory {
+  TRAVEL
+  FOOD
+  ACCOMMODATION
+  OFFICE_SUPPLIES
+  MEDICAL
+  TRAINING
+  SHOPPING
+  OTHER
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REIMBURSED
+}
+
+enum TaskType {
+  FEATURE
+  BUG_FIX
+  MEETING
+  TRAINING
+  SUPPORT
+  OTHER
+}
+
+enum WorklogStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
 // ─── Models ──────────────────────────────────────────────
 
 model Organization {
@@ -47,9 +109,26 @@ model Organization {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  users       User[]
-  departments Department[]
-  employees   Employee[]
+  users                    User[]
+  departments              Department[]
+  employees                Employee[]
+  shiftTypes               ShiftType[]
+  shiftAssignments         ShiftAssignment[]
+  attendanceDays           AttendanceDay[]
+  monthlySummaries         MonthlyAttendanceSummary[]
+  officeNetworks           OfficeNetwork[]
+  officeLocations          OfficeLocation[]
+  kioskDevices             KioskDevice[]
+  leaveTypes               LeaveType[]
+  leaveRequests            LeaveRequest[]
+  leaveBalances            LeaveBalance[]
+  holidays                 Holiday[]
+  workweekPolicies         WorkweekPolicy[]
+  payrollPolicies          PayrollPolicy[]
+  employeeSalaries         EmployeeSalary[]
+  generatedPayrolls        GeneratedPayroll[]
+  expenses                 Expense[]
+  worklogEntries           WorklogEntry[]
 }
 
 model User {
@@ -78,8 +157,9 @@ model Department {
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  employees    Employee[]
+  organization     Organization      @relation(fields: [organizationId], references: [id])
+  employees        Employee[]
+  shiftAssignments ShiftAssignment[]
 
   @@unique([organizationId, code])
 }
@@ -108,9 +188,331 @@ model Employee {
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id])
-  department   Department   @relation(fields: [departmentId], references: [id])
-  user         User?
+  organization          Organization               @relation(fields: [organizationId], references: [id])
+  department            Department                 @relation(fields: [departmentId], references: [id])
+  user                  User?
+  shiftAssignments      ShiftAssignment[]
+  attendanceDays        AttendanceDay[]
+  monthlySummaries      MonthlyAttendanceSummary[]
+  leaveRequests         LeaveRequest[]
+  leaveApprovals        LeaveRequest[]             @relation("LeaveApprovals")
+  leaveBalances         LeaveBalance[]
+  salary                EmployeeSalary?
+  generatedPayrolls     GeneratedPayroll[]
+  expenses              Expense[]
+  expenseApprovals      Expense[]                  @relation("ExpenseApprovals")
+  worklogEntries        WorklogEntry[]
 
   @@unique([organizationId, employeeCode])
+}
+
+// ─── Shifts ──────────────────────────────────────────────
+
+model ShiftType {
+  id             String            @id @default(uuid())
+  organizationId String
+  name           String
+  startTime      String
+  endTime        String
+  totalHours     Float
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  assignments    ShiftAssignment[]
+}
+
+model ShiftAssignment {
+  id             String       @id @default(uuid())
+  organizationId String
+  shiftTypeId    String
+  employeeId     String?
+  departmentId   String?
+  effectiveFrom  DateTime
+  effectiveTo    DateTime?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  shiftType      ShiftType     @relation(fields: [shiftTypeId], references: [id])
+  employee       Employee?     @relation(fields: [employeeId], references: [id])
+  department     Department?   @relation(fields: [departmentId], references: [id])
+}
+
+// ─── Attendance ──────────────────────────────────────────
+
+model AttendanceDay {
+  id               String           @id @default(uuid())
+  organizationId   String
+  employeeId       String
+  date             DateTime         @db.Date
+  checkIn          DateTime?
+  checkOut         DateTime?
+  status           AttendanceStatus
+  checkInMode      AttendanceMode
+  checkInIp        String?
+  checkInLat       Float?
+  checkInLng       Float?
+  checkInDeviceId  String?
+  faceConfidence   Float?
+  workedMinutes    Int              @default(0)
+  overtimeMinutes  Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  organization     Organization     @relation(fields: [organizationId], references: [id])
+  employee         Employee         @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, date])
+}
+
+model MonthlyAttendanceSummary {
+  id              String       @id @default(uuid())
+  organizationId  String
+  employeeId      String
+  periodMonth     Int
+  periodYear      Int
+  presentDays     Int          @default(0)
+  absentDays      Int          @default(0)
+  paidLeaveDays   Int          @default(0)
+  unpaidLeaveDays Int          @default(0)
+  workedMinutes   Int          @default(0)
+  overtimeMinutes Int          @default(0)
+
+  organization    Organization @relation(fields: [organizationId], references: [id])
+  employee        Employee     @relation(fields: [employeeId], references: [id])
+
+  @@unique([employeeId, periodMonth, periodYear])
+}
+
+model OfficeNetwork {
+  id             String       @id @default(uuid())
+  organizationId String
+  label          String
+  ipRangeStart   String
+  ipRangeEnd     String
+  isActive       Boolean      @default(true)
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model OfficeLocation {
+  id             String       @id @default(uuid())
+  organizationId String
+  label          String
+  latitude       Float
+  longitude      Float
+  radiusMeters   Int          @default(100)
+  isActive       Boolean      @default(true)
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model KioskDevice {
+  id             String       @id @default(uuid())
+  organizationId String
+  label          String
+  deviceToken    String       @unique
+  isActive       Boolean      @default(true)
+  registeredAt   DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+// ─── Leave ───────────────────────────────────────────────
+
+model LeaveType {
+  id             String         @id @default(uuid())
+  organizationId String
+  name           String
+  code           String
+  isPaid         Boolean        @default(true)
+  maxDaysPerYear Int            @default(12)
+
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  requests       LeaveRequest[]
+  balances       LeaveBalance[]
+}
+
+model LeaveRequest {
+  id             String       @id @default(uuid())
+  organizationId String
+  employeeId     String
+  leaveTypeId    String
+  startDate      DateTime     @db.Date
+  endDate        DateTime     @db.Date
+  totalDays      Float
+  reason         String
+  status         LeaveStatus  @default(PENDING)
+  approvedById   String?
+  approvedAt     DateTime?
+  rejectionNote  String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  employee       Employee     @relation(fields: [employeeId], references: [id])
+  leaveType      LeaveType    @relation(fields: [leaveTypeId], references: [id])
+  approvedBy     Employee?    @relation("LeaveApprovals", fields: [approvedById], references: [id])
+}
+
+model LeaveBalance {
+  id             String       @id @default(uuid())
+  organizationId String
+  employeeId     String
+  leaveTypeId    String
+  year           Int
+  allocated      Float        @default(0)
+  used           Float        @default(0)
+  remaining      Float        @default(0)
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  employee       Employee     @relation(fields: [employeeId], references: [id])
+  leaveType      LeaveType    @relation(fields: [leaveTypeId], references: [id])
+
+  @@unique([employeeId, leaveTypeId, year])
+}
+
+model Holiday {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  date           DateTime     @db.Date
+  isOptional     Boolean      @default(false)
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model WorkweekPolicy {
+  id             String       @id @default(uuid())
+  organizationId String
+  dayOfWeek      Int
+  isWorkday      Boolean
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, dayOfWeek])
+}
+
+// ─── Payroll ─────────────────────────────────────────────
+
+model PayrollPolicy {
+  id             String              @id @default(uuid())
+  organizationId String
+  name           String
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  rules          PayrollPolicyRule[]
+  salaries       EmployeeSalary[]
+}
+
+model PayrollPolicyRule {
+  id           String        @id @default(uuid())
+  policyId     String
+  name         String
+  ruleType     RuleType
+  appliesTo    String
+  isPercentage Boolean
+  value        Int
+
+  policy       PayrollPolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+}
+
+model EmployeeSalary {
+  id              String         @id @default(uuid())
+  organizationId  String
+  employeeId      String         @unique
+  basicSalary     Int
+  grossSalary     Int
+  payrollPolicyId String?
+  tdsRegime       TdsRegime      @default(NEW)
+  ptState         String?
+  effectiveFrom   DateTime       @default(now())
+
+  organization    Organization   @relation(fields: [organizationId], references: [id])
+  employee        Employee       @relation(fields: [employeeId], references: [id])
+  policy          PayrollPolicy? @relation(fields: [payrollPolicyId], references: [id])
+}
+
+model GeneratedPayroll {
+  id             String            @id @default(uuid())
+  organizationId String
+  employeeId     String
+  periodMonth    Int
+  periodYear     Int
+  basicSalary    Int
+  grossSalary    Int
+  netSalary      Int
+  pfEmployee     Int               @default(0)
+  pfEmployer     Int               @default(0)
+  esiEmployee    Int               @default(0)
+  esiEmployer    Int               @default(0)
+  pt             Int               @default(0)
+  tds            Int               @default(0)
+  status         PayrollStatus     @default(DRAFT)
+  payslipUrl     String?
+  generatedAt    DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  organization   Organization      @relation(fields: [organizationId], references: [id])
+  employee       Employee          @relation(fields: [employeeId], references: [id])
+  breakdowns     SalaryBreakdown[]
+
+  @@unique([employeeId, periodMonth, periodYear])
+}
+
+model SalaryBreakdown {
+  id        String           @id @default(uuid())
+  payrollId String
+  ruleName  String
+  ruleType  RuleType
+  appliesTo String
+  amount    Int
+
+  payroll   GeneratedPayroll @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+}
+
+// ─── Expenses ────────────────────────────────────────────
+
+model Expense {
+  id             String          @id @default(uuid())
+  organizationId String
+  employeeId     String?
+  category       ExpenseCategory
+  amount         Int
+  date           DateTime        @db.Date
+  description    String?
+  receiptUrl     String?
+  status         ExpenseStatus   @default(PENDING)
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  employee       Employee?       @relation(fields: [employeeId], references: [id])
+  approvedBy     Employee?       @relation("ExpenseApprovals", fields: [approvedById], references: [id])
+}
+
+// ─── Worklog ─────────────────────────────────────────────
+
+model WorklogEntry {
+  id              String        @id @default(uuid())
+  organizationId  String
+  employeeId      String
+  taskType        TaskType
+  title           String
+  description     String?
+  startTime       DateTime?
+  endTime         DateTime?
+  durationMinutes Int?
+  status          WorklogStatus @default(TODO)
+  date            DateTime      @db.Date
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization  @relation(fields: [organizationId], references: [id])
+  employee        Employee      @relation(fields: [employeeId], references: [id])
 }
