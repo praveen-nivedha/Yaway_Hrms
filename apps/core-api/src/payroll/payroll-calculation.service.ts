@@ -197,6 +197,67 @@ export class PayrollCalculationService {
     return { totalAllowances, totalDeductions, breakdowns };
   }
 
+  // ─── Phase 6: Public compliance helpers ──────────────────
+
+  calculatePF(basicPaise: number): { employeeContribution: number; employerContribution: number } {
+    const PF_CAP_PAISE = 1500000; // ₹15,000
+    const pfBasis = Math.min(basicPaise, PF_CAP_PAISE);
+    const contribution = Math.round(pfBasis * 0.12);
+    return { employeeContribution: contribution, employerContribution: contribution };
+  }
+
+  calculateESI(grossPaise: number): { employeeContribution: number; employerContribution: number; applicable: boolean } {
+    const ESI_GROSS_LIMIT_PAISE = 2100000; // ₹21,000
+    if (grossPaise > ESI_GROSS_LIMIT_PAISE) {
+      return { employeeContribution: 0, employerContribution: 0, applicable: false };
+    }
+    return {
+      employeeContribution: Math.round(grossPaise * 0.0075),
+      employerContribution: Math.round(grossPaise * 0.0325),
+      applicable: true,
+    };
+  }
+
+  calculatePT(grossPaise: number, state: string): number {
+    const PT_SLABS_V2: Record<string, { threshold: number; amount: number }[]> = {
+      KA: [{ threshold: 1500000, amount: 20000 }],
+      MH: [
+        { threshold: 750000, amount: 17500 },
+        { threshold: 1000000, amount: 20000 },
+      ],
+      AP: [{ threshold: 1500000, amount: 20000 }],
+      TN: [{ threshold: 2100000, amount: 18200 }],
+    };
+    const slabs = PT_SLABS_V2[state] ?? [];
+    for (const slab of [...slabs].reverse()) {
+      if (grossPaise > slab.threshold) return slab.amount;
+    }
+    return 0;
+  }
+
+  calculateNetSalary(params: {
+    grossPaise: number;
+    basicPaise: number;
+    state: string;
+    annualTDSPaise: number;
+  }): { netPaise: number; employeePF: number; employerPF: number; employeeESI: number; employerESI: number; pt: number; tds: number } {
+    const { grossPaise, basicPaise, state, annualTDSPaise } = params;
+    const pf = this.calculatePF(basicPaise);
+    const esi = this.calculateESI(grossPaise);
+    const pt = this.calculatePT(grossPaise, state);
+    const tds = Math.round(annualTDSPaise / 12);
+    const netPaise = grossPaise - pf.employeeContribution - esi.employeeContribution - pt - tds;
+    return {
+      netPaise,
+      employeePF: pf.employeeContribution,
+      employerPF: pf.employerContribution,
+      employeeESI: esi.employeeContribution,
+      employerESI: esi.employerContribution,
+      pt,
+      tds,
+    };
+  }
+
   private computeSlabTax(
     taxableIncomePaise: number,
     slabs: Array<{ upTo: number; rate: number }>,
