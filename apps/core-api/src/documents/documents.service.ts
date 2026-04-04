@@ -25,4 +25,8 @@ export class DocumentsService {
   async generateForm16(employeeId: string, year: number, organizationId: string, data: Record<string, any>) {
     return this.queue.add('FORM16', { type: 'FORM16', employeeId, year, organizationId, data });
   }
+
+  async generateComplianceReport(reportId: string, organizationId: string, data: Record<string, any>) {
+    return this.queue.add('COMPLIANCE_REPORT', { type: 'COMPLIANCE_REPORT', reportId, organizationId, data });
+  }
 }

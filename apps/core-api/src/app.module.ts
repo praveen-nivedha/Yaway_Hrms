@@ -18,6 +18,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 import { RecruitmentModule } from './recruitment/recruitment.module';
 import { PerformanceModule } from './performance/performance.module';
+import { ComplianceModule } from './compliance/compliance.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { PerformanceModule } from './performance/performance.module';
     DocumentsModule,
     RecruitmentModule,
     PerformanceModule,
+    ComplianceModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: FeatureFlagGuard },
