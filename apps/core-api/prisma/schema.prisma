@@ -222,6 +222,8 @@ model Employee {
   notificationLogs      NotificationLog[]
 
   @@unique([organizationId, employeeCode])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, status])
 }
 
 // ─── Shifts ──────────────────────────────────────────────
@@ -282,6 +284,7 @@ model AttendanceDay {
   employee         Employee         @relation(fields: [employeeId], references: [id])
 
   @@unique([employeeId, date])
+  @@index([organizationId, date])
 }
 
 model MonthlyAttendanceSummary {
@@ -372,6 +375,9 @@ model LeaveRequest {
   employee       Employee     @relation(fields: [employeeId], references: [id])
   leaveType      LeaveType    @relation(fields: [leaveTypeId], references: [id])
   approvedBy     Employee?    @relation("LeaveApprovals", fields: [approvedById], references: [id])
+
+  @@index([organizationId, status])
+  @@index([employeeId, status])
 }
 
 model LeaveBalance {
@@ -479,6 +485,7 @@ model GeneratedPayroll {
   breakdowns     SalaryBreakdown[]
 
   @@unique([employeeId, periodMonth, periodYear])
+  @@index([organizationId, periodMonth, periodYear])
 }
 
 model SalaryBreakdown {
@@ -550,6 +557,9 @@ model NotificationLog {
 
   organization   Organization        @relation(fields: [organizationId], references: [id])
   employee       Employee?           @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, createdAt])
+  @@index([organizationId, createdAt])
 }
 
 // ─── Phase 4: Enums ──────────────────────────────────────
@@ -638,6 +648,8 @@ model JobApplication {
   updatedAt      DateTime          @updatedAt
 
   jobPosting     JobPosting        @relation(fields: [jobPostingId], references: [id])
+
+  @@index([jobPostingId, status])
 }
 
 // ─── Phase 4: Performance ────────────────────────────────
