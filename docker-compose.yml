@@ -27,5 +27,51 @@ services:
       timeout: 3s
       retries: 5
 
+  core-api:
+    build: ./apps/core-api
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/yaway_hrms
+      REDIS_URL: redis://redis:6379
+      FACE_SERVICE_URL: http://face-service:8000
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+    depends_on:
+      - postgres
+      - redis
+      - face-service
+
+  face-service:
+    build: ./apps/face-service
+    ports:
+      - "8000:8000"
+
+  notification-service:
+    build: ./apps/notification-service
+    environment:
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      CORE_API_URL: http://core-api:3000
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+    depends_on:
+      - redis
+
+  document-service:
+    build: ./apps/document-service
+    environment:
+      REDIS_URL: redis://redis:6379
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      SUPABASE_DOCUMENTS_BUCKET: ${SUPABASE_DOCUMENTS_BUCKET:-documents}
+      CORE_API_URL: http://core-api:3000
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-dev-internal-secret}
+    depends_on:
+      - redis
+
 volumes:
   postgres_data:
