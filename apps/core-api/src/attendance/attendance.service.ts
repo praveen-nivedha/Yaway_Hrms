@@ -189,6 +189,44 @@ export class AttendanceService {
     });
   }
 
+  // ─── Phase 6: Verification helpers ──────────────────────
+
+  verifyIpWhitelist(clientIp: string, networks: { ipRangeStart: string; ipRangeEnd: string }[]): boolean {
+    try {
+      const ipToNum = (ip: string) => ip.split('.').reduce((acc, oct) => (acc << 8) + parseInt(oct, 10), 0) >>> 0;
+      const clientNum = ipToNum(clientIp);
+      return networks.some((net) => {
+        const start = ipToNum(net.ipRangeStart);
+        const end = ipToNum(net.ipRangeEnd);
+        return clientNum >= start && clientNum <= end;
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  verifyGeoFence(lat: number, lng: number, locations: { latitude: number; longitude: number; radiusMeters: number }[]): boolean {
+    return locations.some((loc) => {
+      const dist = this.haversineMeters(lat, lng, loc.latitude, loc.longitude);
+      return dist <= loc.radiusMeters;
+    });
+  }
+
+  private haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLng = ((lng2 - lng1) * Math.PI) / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  async verifyKioskDevice(organizationId: string, deviceToken: string): Promise<boolean> {
+    const device = await this.prisma.kioskDevice.findFirst({
+      where: { organizationId, deviceToken, isActive: true },
+    });
+    return device !== null;
+  }
+
   async getMonthlyRecords(userId: string, organizationId: string, monthStr: string, role: string, targetEmployeeId?: string) {
     const [year, month] = monthStr.split('-').map(Number);
     const startDate = new Date(year, month - 1, 1);
