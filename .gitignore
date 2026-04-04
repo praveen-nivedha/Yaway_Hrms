@@ -7,6 +7,9 @@ build/
 *.log
 .turbo/
 .worktrees/
+.claude/
+*.docx
+*.pdf
 __pycache__/
 *.pyc
 .venv/
