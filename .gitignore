@@ -10,6 +10,7 @@ build/
 .claude/
 *.docx
 *.pdf
+docs/
 __pycache__/
 *.pyc
 .venv/
