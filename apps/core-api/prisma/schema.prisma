@@ -141,6 +141,10 @@ model Organization {
   expenses                 Expense[]
   worklogEntries           WorklogEntry[]
   notificationLogs         NotificationLog[]
+  jobPostings              JobPosting[]
+  performanceCycles        PerformanceCycle[]
+  complianceReports        ComplianceReport[]
+  announcements            Announcement[]
 }
 
 model User {
@@ -172,6 +176,7 @@ model Department {
   organization     Organization      @relation(fields: [organizationId], references: [id])
   employees        Employee[]
   shiftAssignments ShiftAssignment[]
+  jobPostings      JobPosting[]
 
   @@unique([organizationId, code])
 }
@@ -545,4 +550,158 @@ model NotificationLog {
 
   organization   Organization        @relation(fields: [organizationId], references: [id])
   employee       Employee?           @relation(fields: [employeeId], references: [id])
+}
+
+// ─── Phase 4: Enums ──────────────────────────────────────
+
+enum JobStatus {
+  OPEN
+  CLOSED
+  ON_HOLD
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFERED
+  REJECTED
+}
+
+enum CycleStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum ReviewStatus {
+  DRAFT
+  SUBMITTED
+  ACKNOWLEDGED
+}
+
+enum ComplianceType {
+  PF
+  ESI
+  PT
+  FORM16
+  SALARY_REGISTER
+}
+
+enum ReportStatus {
+  PENDING
+  GENERATED
+  FAILED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// ─── Phase 4: Recruitment ────────────────────────────────
+
+model JobPosting {
+  id             String           @id @default(uuid())
+  organizationId String
+  departmentId   String
+  title          String
+  description    String
+  requirements   String
+  salaryMin      Int?
+  salaryMax      Int?
+  status         JobStatus        @default(OPEN)
+  closingDate    DateTime?
+  createdById    String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  department     Department       @relation(fields: [departmentId], references: [id])
+  applications   JobApplication[]
+}
+
+model JobApplication {
+  id             String            @id @default(uuid())
+  jobPostingId   String
+  organizationId String
+  candidateName  String
+  email          String
+  phone          String?
+  resumeUrl      String?
+  status         ApplicationStatus @default(APPLIED)
+  interviewDate  DateTime?
+  offeredSalary  Int?
+  offerLetterUrl String?
+  notes          String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  jobPosting     JobPosting        @relation(fields: [jobPostingId], references: [id])
+}
+
+// ─── Phase 4: Performance ────────────────────────────────
+
+model PerformanceCycle {
+  id             String              @id @default(uuid())
+  organizationId String
+  name           String
+  startDate      DateTime
+  endDate        DateTime
+  status         CycleStatus         @default(ACTIVE)
+  createdAt      DateTime            @default(now())
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  reviews        PerformanceReview[]
+}
+
+model PerformanceReview {
+  id               String       @id @default(uuid())
+  cycleId          String
+  organizationId   String
+  employeeId       String
+  reviewerId       String
+  goals            Json         @default("[]")
+  overallRating    Int?
+  managerComments  String?
+  employeeComments String?
+  status           ReviewStatus @default(DRAFT)
+  submittedAt      DateTime?
+  acknowledgedAt   DateTime?
+
+  cycle            PerformanceCycle @relation(fields: [cycleId], references: [id])
+}
+
+// ─── Phase 4: Compliance ─────────────────────────────────
+
+model ComplianceReport {
+  id             String         @id @default(uuid())
+  organizationId String
+  type           ComplianceType
+  periodMonth    Int?
+  periodYear     Int
+  fileUrl        String?
+  generatedAt    DateTime?
+  status         ReportStatus   @default(PENDING)
+  requestedById  String
+  createdAt      DateTime       @default(now())
+
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+}
+
+// ─── Phase 4: Announcements ──────────────────────────────
+
+model Announcement {
+  id             String    @id @default(uuid())
+  organizationId String
+  departmentId   String?
+  title          String
+  body           String
+  priority       Priority  @default(LOW)
+  publishedAt    DateTime  @default(now())
+  expiresAt      DateTime?
+  createdById    String
+  createdAt      DateTime  @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
 }
