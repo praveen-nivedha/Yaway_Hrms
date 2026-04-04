@@ -17,6 +17,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { DocumentsModule } from './documents/documents.module';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
 import { RecruitmentModule } from './recruitment/recruitment.module';
+import { PerformanceModule } from './performance/performance.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { RecruitmentModule } from './recruitment/recruitment.module';
     NotificationsModule,
     DocumentsModule,
     RecruitmentModule,
+    PerformanceModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: FeatureFlagGuard },
