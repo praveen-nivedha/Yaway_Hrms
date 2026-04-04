@@ -16,6 +16,7 @@ import { FaceModule } from './face/face.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DocumentsModule } from './documents/documents.module';
 import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
+import { RecruitmentModule } from './recruitment/recruitment.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { FeatureFlagGuard } from './common/guards/feature-flag.guard';
     FaceModule,
     NotificationsModule,
     DocumentsModule,
+    RecruitmentModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: FeatureFlagGuard },
