@@ -1,0 +1,218 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
+import { UpdateLeaveTypeDto } from './dto/update-leave-type.dto';
+import { CreateLeaveRequestDto } from './dto/create-leave-request.dto';
+import { RejectLeaveDto } from './dto/reject-leave.dto';
+import { CreateHolidayDto } from './dto/create-holiday.dto';
+import { SetWorkweekPolicyDto } from './dto/create-workweek-policy.dto';
+import { AttendanceStatus, LeaveStatus } from '@prisma/client';
+
+@Injectable()
+export class LeaveService {
+  constructor(private prisma: PrismaService) {}
+
+  // --- LeaveType CRUD ---
+  async findAllTypes(organizationId: string) {
+    return this.prisma.leaveType.findMany({ where: { organizationId }, orderBy: { code: 'asc' } });
+  }
+
+  async createType(organizationId: string, dto: CreateLeaveTypeDto) {
+    return this.prisma.leaveType.create({ data: { ...dto, organizationId } });
+  }
+
+  async updateType(id: string, organizationId: string, dto: UpdateLeaveTypeDto) {
+    const existing = await this.prisma.leaveType.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new NotFoundException('Leave type not found');
+    return this.prisma.leaveType.update({ where: { id }, data: dto });
+  }
+
+  async removeType(id: string, organizationId: string) {
+    const existing = await this.prisma.leaveType.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new NotFoundException('Leave type not found');
+    return this.prisma.leaveType.delete({ where: { id } });
+  }
+
+  // --- Holiday CRUD ---
+  async findAllHolidays(organizationId: string, year?: number) {
+    const where: any = { organizationId };
+    if (year) {
+      where.date = { gte: new Date(year, 0, 1), lte: new Date(year, 11, 31) };
+    }
+    return this.prisma.holiday.findMany({ where, orderBy: { date: 'asc' } });
+  }
+
+  async createHoliday(organizationId: string, dto: CreateHolidayDto) {
+    return this.prisma.holiday.create({ data: { ...dto, date: new Date(dto.date), organizationId } });
+  }
+
+  async removeHoliday(id: string, organizationId: string) {
+    const existing = await this.prisma.holiday.findFirst({ where: { id, organizationId } });
+    if (!existing) throw new NotFoundException('Holiday not found');
+    return this.prisma.holiday.delete({ where: { id } });
+  }
+
+  // --- WorkweekPolicy ---
+  async getWorkweekPolicy(organizationId: string) {
+    return this.prisma.workweekPolicy.findMany({ where: { organizationId }, orderBy: { dayOfWeek: 'asc' } });
+  }
+
+  async setWorkweekPolicy(organizationId: string, dto: SetWorkweekPolicyDto) {
+    await this.prisma.$transaction(
+      dto.days.map((day) =>
+        this.prisma.workweekPolicy.upsert({
+          where: { organizationId_dayOfWeek: { organizationId, dayOfWeek: day.dayOfWeek } },
+          update: { isWorkday: day.isWorkday },
+          create: { organizationId, dayOfWeek: day.dayOfWeek, isWorkday: day.isWorkday },
+        }),
+      ),
+    );
+    return this.getWorkweekPolicy(organizationId);
+  }
+
+  // --- LeaveRequest ---
+  async submitRequest(userId: string, organizationId: string, dto: CreateLeaveRequestDto) {
+    const employee = await this.prisma.employee.findFirst({ where: { organizationId, user: { id: userId } } });
+    if (!employee) throw new BadRequestException('No employee profile found');
+
+    const leaveType = await this.prisma.leaveType.findFirst({ where: { id: dto.leaveTypeId, organizationId } });
+    if (!leaveType) throw new NotFoundException('Leave type not found');
+
+    const start = new Date(dto.startDate);
+    const end = new Date(dto.endDate);
+    if (end < start) throw new BadRequestException('endDate must be on or after startDate');
+
+    const totalDays = await this.calculateWorkingDays(organizationId, start, end);
+
+    const year = start.getFullYear();
+    const balance = await this.prisma.leaveBalance.findUnique({
+      where: { employeeId_leaveTypeId_year: { employeeId: employee.id, leaveTypeId: dto.leaveTypeId, year } },
+    });
+    if (leaveType.isPaid && balance && balance.remaining < totalDays) {
+      throw new BadRequestException(`Insufficient ${leaveType.code} balance. Available: ${balance.remaining} days`);
+    }
+
+    return this.prisma.leaveRequest.create({
+      data: {
+        organizationId,
+        employeeId: employee.id,
+        leaveTypeId: dto.leaveTypeId,
+        startDate: start,
+        endDate: end,
+        totalDays,
+        reason: dto.reason,
+        status: LeaveStatus.PENDING,
+      },
+      include: { leaveType: true },
+    });
+  }
+
+  async findAllRequests(userId: string, organizationId: string, role: string) {
+    const isHr = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'].includes(role);
+    if (isHr) {
+      return this.prisma.leaveRequest.findMany({
+        where: { organizationId },
+        include: { employee: true, leaveType: true },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
+    const employee = await this.prisma.employee.findFirst({ where: { organizationId, user: { id: userId } } });
+    if (!employee) return [];
+    return this.prisma.leaveRequest.findMany({
+      where: { organizationId, employeeId: employee.id },
+      include: { leaveType: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async approveRequest(id: string, approverId: string, organizationId: string) {
+    const leaveReq = await this.prisma.leaveRequest.findFirst({ where: { id, organizationId } });
+    if (!leaveReq) throw new NotFoundException('Leave request not found');
+    if (leaveReq.status !== LeaveStatus.PENDING) throw new BadRequestException('Leave request is not in PENDING status');
+
+    const approverEmployee = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: approverId } },
+    });
+
+    const updated = await this.prisma.leaveRequest.update({
+      where: { id },
+      data: { status: LeaveStatus.APPROVED, approvedById: approverEmployee?.id ?? null, approvedAt: new Date() },
+    });
+
+    const year = leaveReq.startDate.getFullYear();
+    await this.prisma.leaveBalance.upsert({
+      where: { employeeId_leaveTypeId_year: { employeeId: leaveReq.employeeId, leaveTypeId: leaveReq.leaveTypeId, year } },
+      update: { used: { increment: leaveReq.totalDays }, remaining: { decrement: leaveReq.totalDays } },
+      create: {
+        organizationId,
+        employeeId: leaveReq.employeeId,
+        leaveTypeId: leaveReq.leaveTypeId,
+        year,
+        allocated: 0,
+        used: leaveReq.totalDays,
+        remaining: -leaveReq.totalDays,
+      },
+    });
+
+    await this.createOnLeaveAttendanceRecords(organizationId, leaveReq.employeeId, leaveReq.startDate, leaveReq.endDate);
+    return updated;
+  }
+
+  async rejectRequest(id: string, organizationId: string, dto: RejectLeaveDto) {
+    const leaveReq = await this.prisma.leaveRequest.findFirst({ where: { id, organizationId } });
+    if (!leaveReq) throw new NotFoundException('Leave request not found');
+    if (leaveReq.status !== LeaveStatus.PENDING) throw new BadRequestException('Leave request is not in PENDING status');
+    return this.prisma.leaveRequest.update({
+      where: { id },
+      data: { status: LeaveStatus.REJECTED, rejectionNote: dto.rejectionNote },
+    });
+  }
+
+  async getBalances(userId: string, organizationId: string) {
+    const employee = await this.prisma.employee.findFirst({ where: { organizationId, user: { id: userId } } });
+    if (!employee) return [];
+    const year = new Date().getFullYear();
+    return this.prisma.leaveBalance.findMany({
+      where: { organizationId, employeeId: employee.id, year },
+      include: { leaveType: true },
+    });
+  }
+
+  // --- Helpers ---
+  private async calculateWorkingDays(organizationId: string, start: Date, end: Date): Promise<number> {
+    const workweek = await this.prisma.workweekPolicy.findMany({ where: { organizationId } });
+    const holidays = await this.prisma.holiday.findMany({
+      where: { organizationId, isOptional: false, date: { gte: start, lte: end } },
+    });
+    const holidayDates = new Set(holidays.map((h) => h.date.toISOString().split('T')[0]));
+    const workdays = new Set(workweek.filter((w) => w.isWorkday).map((w) => w.dayOfWeek));
+
+    let count = 0;
+    const cursor = new Date(start);
+    while (cursor <= end) {
+      const dayOfWeek = cursor.getDay();
+      const dateStr = cursor.toISOString().split('T')[0];
+      if (workdays.size === 0 ? dayOfWeek >= 1 && dayOfWeek <= 5 : workdays.has(dayOfWeek)) {
+        if (!holidayDates.has(dateStr)) count++;
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return count;
+  }
+
+  private async createOnLeaveAttendanceRecords(organizationId: string, employeeId: string, start: Date, end: Date) {
+    const employee = await this.prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!employee) return;
+    const cursor = new Date(start);
+    while (cursor <= end) {
+      const date = new Date(cursor);
+      date.setHours(0, 0, 0, 0);
+      await this.prisma.attendanceDay.upsert({
+        where: { employeeId_date: { employeeId, date } },
+        update: { status: AttendanceStatus.ON_LEAVE },
+        create: { organizationId, employeeId, date, status: AttendanceStatus.ON_LEAVE, checkInMode: employee.attendanceMode },
+      });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+}

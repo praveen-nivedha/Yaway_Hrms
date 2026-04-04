@@ -5,6 +5,12 @@ import { AuthModule } from './auth/auth.module';
 import { OrganizationModule } from './organization/organization.module';
 import { DepartmentsModule } from './departments/departments.module';
 import { EmployeesModule } from './employees/employees.module';
+import { ShiftsModule } from './shifts/shifts.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { LeaveModule } from './leave/leave.module';
+import { PayrollModule } from './payroll/payroll.module';
+import { ExpensesModule } from './expenses/expenses.module';
+import { WorklogModule } from './worklog/worklog.module';
 
 @Module({
   imports: [
@@ -14,6 +20,12 @@ import { EmployeesModule } from './employees/employees.module';
     OrganizationModule,
     DepartmentsModule,
     EmployeesModule,
+    ShiftsModule,
+    AttendanceModule,
+    LeaveModule,
+    PayrollModule,
+    ExpensesModule,
+    WorklogModule,
   ],
 })
 export class AppModule {}
