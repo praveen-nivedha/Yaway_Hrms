@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <h2 style="color: #e67e22;">Attendance Alert</h2>
+  <p>Hi {{recipientName}},</p>
+  <p>The following employees checked in today but have <strong>not checked out</strong>:</p>
+  <ul>{{#each employees}}<li>{{this.name}} ({{this.employeeCode}}) — checked in at {{this.checkInTime}}</li>{{/each}}</ul>
+  <p>Please review and correct attendance records if needed.</p>
+  <p style="color: #888; font-size: 12px;">YawayTech HRMS</p>
+</body>
+</html>
