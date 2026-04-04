@@ -1,0 +1,21 @@
+import { IsString, IsOptional, IsDateString, IsUUID } from 'class-validator';
+
+export class CreateShiftAssignmentDto {
+  @IsUUID()
+  shiftTypeId: string;
+
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  departmentId?: string;
+
+  @IsDateString()
+  effectiveFrom: string;
+
+  @IsOptional()
+  @IsDateString()
+  effectiveTo?: string;
+}
