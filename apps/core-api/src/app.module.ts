@@ -12,6 +12,7 @@ import { PayrollModule } from './payroll/payroll.module';
 import { ExpensesModule } from './expenses/expenses.module';
 import { WorklogModule } from './worklog/worklog.module';
 import { FaceModule } from './face/face.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { FaceModule } from './face/face.module';
     ExpensesModule,
     WorklogModule,
     FaceModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}
