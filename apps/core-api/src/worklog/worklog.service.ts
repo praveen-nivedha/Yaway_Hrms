@@ -1,16 +1,23 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateWorklogDto } from './dto/create-worklog.dto';
 import { UpdateWorklogDto } from './dto/update-worklog.dto';
-import { WorklogStatus } from '@prisma/client';
+import { Prisma, WorklogStatus } from '@prisma/client';
 
 @Injectable()
 export class WorklogService {
   constructor(private prisma: PrismaService) {}
 
   private async resolveEmployee(userId: string, organizationId: string) {
-    const emp = await this.prisma.employee.findFirst({ where: { organizationId, user: { id: userId } } });
-    if (!emp) throw new BadRequestException('No employee profile found for this user');
+    const emp = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+    });
+    if (!emp)
+      throw new BadRequestException('No employee profile found for this user');
     return emp;
   }
 
@@ -29,8 +36,19 @@ export class WorklogService {
     });
   }
 
-  async findAll(userId: string, organizationId: string, role: string, date?: string, targetEmployeeId?: string) {
-    const isHr = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'].includes(role);
+  async findAll(
+    userId: string,
+    organizationId: string,
+    role: string,
+    date?: string,
+    targetEmployeeId?: string,
+  ) {
+    const isHr = [
+      'SUPER_ADMIN',
+      'HR_ADMIN',
+      'HR_MANAGER',
+      'DEPT_HEAD',
+    ].includes(role);
     let employeeId: string | undefined;
 
     if (isHr && targetEmployeeId) {
@@ -40,7 +58,7 @@ export class WorklogService {
       employeeId = emp.id;
     }
 
-    const where: any = { organizationId };
+    const where: Prisma.WorklogEntryWhereInput = { organizationId };
     if (employeeId) where.employeeId = employeeId;
     if (date) where.date = new Date(date);
 
@@ -50,8 +68,15 @@ export class WorklogService {
     });
   }
 
-  async update(id: string, userId: string, organizationId: string, dto: UpdateWorklogDto) {
-    const entry = await this.prisma.worklogEntry.findFirst({ where: { id, organizationId } });
+  async update(
+    id: string,
+    userId: string,
+    organizationId: string,
+    dto: UpdateWorklogDto,
+  ) {
+    const entry = await this.prisma.worklogEntry.findFirst({
+      where: { id, organizationId },
+    });
     if (!entry) throw new NotFoundException('Worklog entry not found');
     return this.prisma.worklogEntry.update({
       where: { id },
@@ -65,9 +90,12 @@ export class WorklogService {
   }
 
   async start(id: string, organizationId: string) {
-    const entry = await this.prisma.worklogEntry.findFirst({ where: { id, organizationId } });
+    const entry = await this.prisma.worklogEntry.findFirst({
+      where: { id, organizationId },
+    });
     if (!entry) throw new NotFoundException('Worklog entry not found');
-    if (entry.status === WorklogStatus.DONE) throw new BadRequestException('Cannot start a completed entry');
+    if (entry.status === WorklogStatus.DONE)
+      throw new BadRequestException('Cannot start a completed entry');
     return this.prisma.worklogEntry.update({
       where: { id },
       data: { status: WorklogStatus.IN_PROGRESS, startTime: new Date() },
@@ -75,7 +103,9 @@ export class WorklogService {
   }
 
   async complete(id: string, organizationId: string) {
-    const entry = await this.prisma.worklogEntry.findFirst({ where: { id, organizationId } });
+    const entry = await this.prisma.worklogEntry.findFirst({
+      where: { id, organizationId },
+    });
     if (!entry) throw new NotFoundException('Worklog entry not found');
     const endTime = new Date();
     const durationMinutes = entry.startTime
@@ -88,7 +118,9 @@ export class WorklogService {
   }
 
   async remove(id: string, organizationId: string) {
-    const entry = await this.prisma.worklogEntry.findFirst({ where: { id, organizationId } });
+    const entry = await this.prisma.worklogEntry.findFirst({
+      where: { id, organizationId },
+    });
     if (!entry) throw new NotFoundException('Worklog entry not found');
     return this.prisma.worklogEntry.delete({ where: { id } });
   }

@@ -187,6 +187,15 @@ export class AttendanceController {
     );
   }
 
+  @Post('auto-mark-absent')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
+  autoMarkAbsent(
+    @Req() req: AuthenticatedRequest,
+    @Query('date') date?: string,
+  ) {
+    return this.attendanceService.autoMarkAbsent(req.user.organizationId, date);
+  }
+
   @Post('correction')
   @Roles(Role.EMPLOYEE, Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD)
   submitCorrection(

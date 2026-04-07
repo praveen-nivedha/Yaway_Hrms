@@ -17,7 +17,7 @@ import { UpdateOfficeLocationDto } from './dto/update-office-location.dto';
 import { CreateKioskDeviceDto } from './dto/create-kiosk-device.dto';
 import { UpdateKioskDeviceDto } from './dto/update-kiosk-device.dto';
 import { CheckinDto } from './dto/checkin.dto';
-import { AttendanceMode, AttendanceStatus, CorrectionStatus } from '@prisma/client';
+import { AttendanceMode, AttendanceStatus, CorrectionStatus, EmployeeStatus } from '@prisma/client';
 import { CreateCorrectionDto } from './dto/create-correction.dto';
 import { ReviewCorrectionDto } from './dto/review-correction.dto';
 
@@ -424,6 +424,37 @@ export class AttendanceService {
     }
 
     return updated;
+  }
+
+  async autoMarkAbsent(organizationId: string, dateStr?: string) {
+    const date = dateStr ? new Date(dateStr) : new Date();
+    date.setHours(0, 0, 0, 0);
+
+    const employees = await this.prisma.employee.findMany({
+      where: { organizationId, status: EmployeeStatus.ACTIVE },
+      select: { id: true, attendanceMode: true },
+    });
+
+    let marked = 0;
+    for (const emp of employees) {
+      const existing = await this.prisma.attendanceDay.findUnique({
+        where: { employeeId_date: { employeeId: emp.id, date } },
+      });
+      if (!existing) {
+        await this.prisma.attendanceDay.create({
+          data: {
+            organizationId,
+            employeeId: emp.id,
+            date,
+            status: AttendanceStatus.ABSENT,
+            checkInMode: emp.attendanceMode,
+          },
+        });
+        marked++;
+      }
+    }
+
+    return { marked, date: date.toISOString().split('T')[0] };
   }
 
   async getMonthlyRecords(

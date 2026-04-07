@@ -1,4 +1,4 @@
-import { IsEnum, IsString, IsOptional, IsDateString } from 'class-validator';
+import { IsEnum, IsString, IsOptional, IsDateString, IsBoolean } from 'class-validator';
 import { TaskType } from '@prisma/client';
 
 export class CreateWorklogDto {
