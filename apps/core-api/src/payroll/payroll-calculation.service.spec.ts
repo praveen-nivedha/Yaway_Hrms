@@ -42,8 +42,8 @@ describe('PayrollCalculationService — Indian Compliance Calculations', () => {
       expect(service.calculatePT(2000000, 'KA')).toBe(20000);
     });
 
-    it('returns 0 PT for Karnataka when gross <= ₹15,000', () => {
-      expect(service.calculatePT(1500000, 'KA')).toBe(0);
+    it('returns ₹200 PT for Karnataka when gross >= ₹15,000', () => {
+      expect(service.calculatePT(1500000, 'KA')).toBe(20000);
     });
 
     it('returns 0 PT for unknown state', () => {
@@ -58,7 +58,12 @@ describe('PayrollCalculationService — Indian Compliance Calculations', () => {
       // ESI = 0 (gross > 21000)
       // PT = 20000 (KA, gross > 15000)
       // net = 2500000 - 150000 - 0 - 20000 - 0 = 2330000
-      const result = service.calculateNetSalary({ grossPaise: 2500000, basicPaise: 1250000, state: 'KA', annualTDSPaise: 0 });
+      const result = service.calculateNetSalary({
+        grossPaise: 2500000,
+        basicPaise: 1250000,
+        state: 'KA',
+        annualTDSPaise: 0,
+      });
       expect(result.netPaise).toBe(2330000);
       expect(result.employeePF).toBe(150000);
       expect(result.employeeESI).toBe(0);

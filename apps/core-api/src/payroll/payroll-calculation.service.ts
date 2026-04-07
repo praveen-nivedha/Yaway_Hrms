@@ -2,32 +2,71 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RuleType, TdsRegime } from '@prisma/client';
 
-const PT_SLABS: Record<string, Array<{ thresholdPaise: number; monthlyPt: number }>> = {
-  MH: [{ thresholdPaise: 1000000, monthlyPt: 20000 }],
+// Professional Tax slabs by state (monthly, in paise). FY 2025-26.
+// Each entry: if grossPaise >= thresholdPaise → apply monthlyPt.
+// Entries must be in ascending threshold order; highest match wins.
+const PT_SLABS: Record<
+  string,
+  Array<{ thresholdPaise: number; monthlyPt: number }>
+> = {
+  // Maharashtra: <₹7,500=nil, ₹7,500-₹10,000=₹175, >₹10,000=₹200
+  MH: [
+    { thresholdPaise: 750000, monthlyPt: 17500 },
+    { thresholdPaise: 1000001, monthlyPt: 20000 },
+  ],
+  // Karnataka: <₹15,000=nil, ≥₹15,000=₹200
   KA: [{ thresholdPaise: 1500000, monthlyPt: 20000 }],
-  TN: [{ thresholdPaise: 2100000, monthlyPt: 20833 }],
-  AP: [{ thresholdPaise: 1500000, monthlyPt: 16700 }],
-  TS: [{ thresholdPaise: 1500000, monthlyPt: 16700 }],
-  WB: [{ thresholdPaise: 1000000, monthlyPt: 20000 }],
+  // Tamil Nadu: ≥₹21,000=₹165 (₹990 per half-year)
+  TN: [{ thresholdPaise: 2100000, monthlyPt: 16500 }],
+  // Andhra Pradesh: ≥₹15,000=₹200
+  AP: [{ thresholdPaise: 1500000, monthlyPt: 20000 }],
+  // Telangana: ≥₹15,000=₹200
+  TS: [{ thresholdPaise: 1500000, monthlyPt: 20000 }],
+  // West Bengal: tiered slabs
+  WB: [
+    { thresholdPaise: 1000001, monthlyPt: 11000 },
+    { thresholdPaise: 1500001, monthlyPt: 13000 },
+    { thresholdPaise: 2500001, monthlyPt: 15000 },
+    { thresholdPaise: 4000001, monthlyPt: 20000 },
+  ],
+  // Kerala: ≥₹2,000=₹208 (₹2,500/year)
+  KL: [{ thresholdPaise: 200000, monthlyPt: 20800 }],
+  // Gujarat: ≥₹12,000=₹200
+  GJ: [{ thresholdPaise: 1200000, monthlyPt: 20000 }],
+  // Madhya Pradesh: ≥₹18,750=₹208
+  MP: [{ thresholdPaise: 1875000, monthlyPt: 20800 }],
+  // Punjab: ≥₹15,000=₹200
+  PB: [{ thresholdPaise: 1500000, monthlyPt: 20000 }],
+  // Odisha: ≥₹15,000=₹200
+  OR: [{ thresholdPaise: 1500000, monthlyPt: 20000 }],
 };
 
+// New Tax Regime FY2025-26 (Budget 2025) — all values in paise
+// Slabs: 0-₹4L=0%, ₹4L-₹8L=5%, ₹8L-₹12L=10%, ₹12L-₹16L=15%, ₹16L-₹20L=20%, ₹20L-₹24L=25%, >₹24L=30%
+// Rebate u/s 87A: nil tax if total income ≤ ₹12L
+// Standard deduction: ₹75,000
 const NEW_REGIME_SLABS_FY2026 = [
-  { upTo: 30000000,  rate: 0    },
-  { upTo: 60000000,  rate: 500  },
-  { upTo: 90000000,  rate: 1000 },
-  { upTo: 120000000, rate: 1500 },
-  { upTo: 150000000, rate: 2000 },
-  { upTo: Infinity,  rate: 3000 },
+  { upTo: 40000000, rate: 0 }, // 0-₹4L: 0%
+  { upTo: 80000000, rate: 500 }, // ₹4L-₹8L: 5%
+  { upTo: 120000000, rate: 1000 }, // ₹8L-₹12L: 10%
+  { upTo: 160000000, rate: 1500 }, // ₹12L-₹16L: 15%
+  { upTo: 200000000, rate: 2000 }, // ₹16L-₹20L: 20%
+  { upTo: 240000000, rate: 2500 }, // ₹20L-₹24L: 25%
+  { upTo: Infinity, rate: 3000 }, // >₹24L: 30%
 ];
+const NEW_REGIME_REBATE_LIMIT_PAISE = 120000000; // ₹12L — nil tax if income ≤ ₹12L
 
+// Old Tax Regime FY2025-26 — all values in paise
+// Standard deduction: ₹50,000; 80C: ₹1,50,000; HRA: ~40% of basic estimated
+// Slabs: 0-₹2.5L=0%, ₹2.5L-₹5L=5%, ₹5L-₹10L=20%, >₹10L=30%
 const OLD_REGIME_SLABS_FY2026 = [
-  { upTo: 25000000,  rate: 0    },
-  { upTo: 50000000,  rate: 500  },
-  { upTo: 100000000, rate: 2000 },
-  { upTo: Infinity,  rate: 3000 },
+  { upTo: 25000000, rate: 0 }, // 0-₹2.5L: 0%
+  { upTo: 50000000, rate: 500 }, // ₹2.5L-₹5L: 5%
+  { upTo: 100000000, rate: 2000 }, // ₹5L-₹10L: 20%
+  { upTo: Infinity, rate: 3000 }, // >₹10L: 30%
 ];
-
-const NEW_REGIME_REBATE_LIMIT_PAISE = 70000000;
+// Old regime: rebate u/s 87A if net taxable income ≤ ₹5L
+const OLD_REGIME_REBATE_LIMIT_PAISE = 50000000;
 
 export interface PayrollBreakdownItem {
   ruleName: string;
@@ -65,10 +104,17 @@ export class PayrollCalculationService {
       where: { employeeId },
       include: { policy: { include: { rules: true } } },
     });
-    if (!salary) throw new NotFoundException('No salary configured for employee');
+    if (!salary)
+      throw new NotFoundException('No salary configured for employee');
 
     const attendance = await this.prisma.monthlyAttendanceSummary.findUnique({
-      where: { employeeId_periodMonth_periodYear: { employeeId, periodMonth: month, periodYear: year } },
+      where: {
+        employeeId_periodMonth_periodYear: {
+          employeeId,
+          periodMonth: month,
+          periodYear: year,
+        },
+      },
     });
 
     const basic = salary.basicSalary;
@@ -77,24 +123,61 @@ export class PayrollCalculationService {
     const rules = salary.policy?.rules ?? [];
     const overtimeMinutes = attendance?.overtimeMinutes ?? 0;
     const unpaidLeaveDays = attendance?.unpaidLeaveDays ?? 0;
-    const ruleResult = this.applyPolicyRules(basic, gross, rules, overtimeMinutes, unpaidLeaveDays);
+    const ruleResult = this.applyPolicyRules(
+      basic,
+      gross,
+      rules,
+      overtimeMinutes,
+      unpaidLeaveDays,
+    );
 
     const { pfEmployee, pfEmployer } = this.calculatePf(basic);
     const { esiEmployee, esiEmployer } = this.calculateEsi(gross);
     const pt = this.calculatePt(salary.ptState ?? '', gross);
-    const tds = this.calculateTds(salary.tdsRegime, gross);
+    const tds = this.calculateTds(salary.tdsRegime, gross, basic);
 
-    const totalDeductions = pfEmployee + esiEmployee + pt + tds + ruleResult.totalDeductions;
+    const totalDeductions =
+      pfEmployee + esiEmployee + pt + tds + ruleResult.totalDeductions;
     const netSalary = gross + ruleResult.totalAllowances - totalDeductions;
 
     const breakdowns: PayrollBreakdownItem[] = [
       ...ruleResult.breakdowns,
-      { ruleName: 'PF Employee', ruleType: RuleType.DEDUCTION, appliesTo: 'basic', amount: pfEmployee },
-      { ruleName: 'PF Employer', ruleType: RuleType.ALLOWANCE, appliesTo: 'basic', amount: pfEmployer },
-      { ruleName: 'ESI Employee', ruleType: RuleType.DEDUCTION, appliesTo: 'gross', amount: esiEmployee },
-      { ruleName: 'ESI Employer', ruleType: RuleType.ALLOWANCE, appliesTo: 'gross', amount: esiEmployer },
-      { ruleName: 'Professional Tax', ruleType: RuleType.DEDUCTION, appliesTo: 'gross', amount: pt },
-      { ruleName: 'TDS', ruleType: RuleType.DEDUCTION, appliesTo: 'gross', amount: tds },
+      {
+        ruleName: 'PF Employee',
+        ruleType: RuleType.DEDUCTION,
+        appliesTo: 'basic',
+        amount: pfEmployee,
+      },
+      {
+        ruleName: 'PF Employer',
+        ruleType: RuleType.ALLOWANCE,
+        appliesTo: 'basic',
+        amount: pfEmployer,
+      },
+      {
+        ruleName: 'ESI Employee',
+        ruleType: RuleType.DEDUCTION,
+        appliesTo: 'gross',
+        amount: esiEmployee,
+      },
+      {
+        ruleName: 'ESI Employer',
+        ruleType: RuleType.ALLOWANCE,
+        appliesTo: 'gross',
+        amount: esiEmployer,
+      },
+      {
+        ruleName: 'Professional Tax',
+        ruleType: RuleType.DEDUCTION,
+        appliesTo: 'gross',
+        amount: pt,
+      },
+      {
+        ruleName: 'TDS',
+        ruleType: RuleType.DEDUCTION,
+        appliesTo: 'gross',
+        amount: tds,
+      },
     ];
 
     return {
@@ -120,7 +203,10 @@ export class PayrollCalculationService {
     return { pfEmployee, pfEmployer: pfEmployee };
   }
 
-  calculateEsi(grossPaise: number): { esiEmployee: number; esiEmployer: number } {
+  calculateEsi(grossPaise: number): {
+    esiEmployee: number;
+    esiEmployer: number;
+  } {
     const ESI_GROSS_LIMIT = 2100000;
     if (grossPaise > ESI_GROSS_LIMIT) {
       return { esiEmployee: 0, esiEmployer: 0 };
@@ -142,30 +228,67 @@ export class PayrollCalculationService {
     return pt;
   }
 
-  calculateTds(regime: TdsRegime, monthlyGrossPaise: number): number {
+  calculateTds(
+    regime: TdsRegime,
+    monthlyGrossPaise: number,
+    monthlyBasicPaise?: number,
+  ): number {
     const annualGross = monthlyGrossPaise * 12;
-    const standardDeduction = regime === TdsRegime.NEW ? 7500000 : 5000000;
-    const taxableIncome = Math.max(0, annualGross - standardDeduction);
 
-    const slabs = regime === TdsRegime.NEW ? NEW_REGIME_SLABS_FY2026 : OLD_REGIME_SLABS_FY2026;
-    const annualTax = this.computeSlabTax(taxableIncome, slabs);
+    let taxableIncome: number;
 
-    if (regime === TdsRegime.NEW && taxableIncome <= NEW_REGIME_REBATE_LIMIT_PAISE) {
-      return 0;
+    if (regime === TdsRegime.NEW) {
+      // New regime: only standard deduction ₹75,000
+      const standardDeduction = 7500000;
+      taxableIncome = Math.max(0, annualGross - standardDeduction);
+    } else {
+      // Old regime: standard deduction ₹50,000 + HRA exemption (40% of basic) + 80C ₹1.5L
+      const standardDeduction = 5000000;
+      const annualBasic =
+        (monthlyBasicPaise ?? Math.floor(monthlyGrossPaise * 0.4)) * 12;
+      const hraExemption = Math.floor(annualBasic * 0.4); // conservative 40% of basic (non-metro)
+      const deduction80C = 15000000; // ₹1.5L
+      taxableIncome = Math.max(
+        0,
+        annualGross - standardDeduction - hraExemption - deduction80C,
+      );
     }
 
+    const slabs =
+      regime === TdsRegime.NEW
+        ? NEW_REGIME_SLABS_FY2026
+        : OLD_REGIME_SLABS_FY2026;
+    const annualTax = this.computeSlabTax(taxableIncome, slabs);
+
+    // Section 87A rebate
+    const rebateLimit =
+      regime === TdsRegime.NEW
+        ? NEW_REGIME_REBATE_LIMIT_PAISE
+        : OLD_REGIME_REBATE_LIMIT_PAISE;
+    if (annualGross <= rebateLimit) return 0;
+
+    // Health & Education Cess: 4%
     const cess = Math.floor((annualTax * 4) / 100);
-    const totalAnnualTax = annualTax + cess;
-    return Math.floor(totalAnnualTax / 12);
+    return Math.floor((annualTax + cess) / 12);
   }
 
   applyPolicyRules(
     basicPaise: number,
     grossPaise: number,
-    rules: Array<{ name: string; ruleType: RuleType; appliesTo: string; isPercentage: boolean; value: number }>,
+    rules: Array<{
+      name: string;
+      ruleType: RuleType;
+      appliesTo: string;
+      isPercentage: boolean;
+      value: number;
+    }>,
     overtimeMinutes: number = 0,
     unpaidLeaveDays: number = 0,
-  ): { totalAllowances: number; totalDeductions: number; breakdowns: PayrollBreakdownItem[] } {
+  ): {
+    totalAllowances: number;
+    totalDeductions: number;
+    breakdowns: PayrollBreakdownItem[];
+  } {
     let totalAllowances = 0;
     let totalDeductions = 0;
     const breakdowns: PayrollBreakdownItem[] = [];
@@ -179,7 +302,12 @@ export class PayrollCalculationService {
         const dailyRatePaise = Math.floor(grossPaise / 26);
         amount = dailyRatePaise * unpaidLeaveDays;
       } else if (rule.isPercentage) {
-        const base = rule.appliesTo === 'basic' ? basicPaise : rule.appliesTo === 'gross' ? grossPaise : 0;
+        const base =
+          rule.appliesTo === 'basic'
+            ? basicPaise
+            : rule.appliesTo === 'gross'
+              ? grossPaise
+              : 0;
         amount = Math.floor((base * rule.value) / 10000);
       } else {
         amount = rule.value;
@@ -191,7 +319,12 @@ export class PayrollCalculationService {
         totalDeductions += amount;
       }
 
-      breakdowns.push({ ruleName: rule.name, ruleType: rule.ruleType, appliesTo: rule.appliesTo, amount });
+      breakdowns.push({
+        ruleName: rule.name,
+        ruleType: rule.ruleType,
+        appliesTo: rule.appliesTo,
+        amount,
+      });
     }
 
     return { totalAllowances, totalDeductions, breakdowns };
@@ -199,17 +332,31 @@ export class PayrollCalculationService {
 
   // ─── Phase 6: Public compliance helpers ──────────────────
 
-  calculatePF(basicPaise: number): { employeeContribution: number; employerContribution: number } {
+  calculatePF(basicPaise: number): {
+    employeeContribution: number;
+    employerContribution: number;
+  } {
     const PF_CAP_PAISE = 1500000; // ₹15,000
     const pfBasis = Math.min(basicPaise, PF_CAP_PAISE);
     const contribution = Math.round(pfBasis * 0.12);
-    return { employeeContribution: contribution, employerContribution: contribution };
+    return {
+      employeeContribution: contribution,
+      employerContribution: contribution,
+    };
   }
 
-  calculateESI(grossPaise: number): { employeeContribution: number; employerContribution: number; applicable: boolean } {
+  calculateESI(grossPaise: number): {
+    employeeContribution: number;
+    employerContribution: number;
+    applicable: boolean;
+  } {
     const ESI_GROSS_LIMIT_PAISE = 2100000; // ₹21,000
     if (grossPaise > ESI_GROSS_LIMIT_PAISE) {
-      return { employeeContribution: 0, employerContribution: 0, applicable: false };
+      return {
+        employeeContribution: 0,
+        employerContribution: 0,
+        applicable: false,
+      };
     }
     return {
       employeeContribution: Math.round(grossPaise * 0.0075),
@@ -218,21 +365,9 @@ export class PayrollCalculationService {
     };
   }
 
+  // Alias used by compliance helpers — delegates to the same PT_SLABS as calculatePt
   calculatePT(grossPaise: number, state: string): number {
-    const PT_SLABS_V2: Record<string, { threshold: number; amount: number }[]> = {
-      KA: [{ threshold: 1500000, amount: 20000 }],
-      MH: [
-        { threshold: 750000, amount: 17500 },
-        { threshold: 1000000, amount: 20000 },
-      ],
-      AP: [{ threshold: 1500000, amount: 20000 }],
-      TN: [{ threshold: 2100000, amount: 18200 }],
-    };
-    const slabs = PT_SLABS_V2[state] ?? [];
-    for (const slab of [...slabs].reverse()) {
-      if (grossPaise > slab.threshold) return slab.amount;
-    }
-    return 0;
+    return this.calculatePt(state, grossPaise);
   }
 
   calculateNetSalary(params: {
@@ -240,13 +375,26 @@ export class PayrollCalculationService {
     basicPaise: number;
     state: string;
     annualTDSPaise: number;
-  }): { netPaise: number; employeePF: number; employerPF: number; employeeESI: number; employerESI: number; pt: number; tds: number } {
+  }): {
+    netPaise: number;
+    employeePF: number;
+    employerPF: number;
+    employeeESI: number;
+    employerESI: number;
+    pt: number;
+    tds: number;
+  } {
     const { grossPaise, basicPaise, state, annualTDSPaise } = params;
     const pf = this.calculatePF(basicPaise);
     const esi = this.calculateESI(grossPaise);
     const pt = this.calculatePT(grossPaise, state);
     const tds = Math.round(annualTDSPaise / 12);
-    const netPaise = grossPaise - pf.employeeContribution - esi.employeeContribution - pt - tds;
+    const netPaise =
+      grossPaise -
+      pf.employeeContribution -
+      esi.employeeContribution -
+      pt -
+      tds;
     return {
       netPaise,
       employeePF: pf.employeeContribution,

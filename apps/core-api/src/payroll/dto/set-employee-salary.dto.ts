@@ -1,4 +1,12 @@
-import { IsInt, IsPositive, IsOptional, IsUUID, IsEnum, IsString } from 'class-validator';
+import {
+  IsInt,
+  IsPositive,
+  IsOptional,
+  IsUUID,
+  IsEnum,
+  IsString,
+  ValidateIf,
+} from 'class-validator';
 import { TdsRegime } from '@prisma/client';
 
 export class SetEmployeeSalaryDto {
@@ -8,6 +16,7 @@ export class SetEmployeeSalaryDto {
 
   @IsInt()
   @IsPositive()
+  @ValidateIf((o: SetEmployeeSalaryDto) => o.grossSalary !== undefined)
   grossSalary: number;
 
   @IsOptional()

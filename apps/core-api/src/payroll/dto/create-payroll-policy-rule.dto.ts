@@ -1,4 +1,10 @@
-import { IsString, IsBoolean, IsInt, IsEnum, IsPositive } from 'class-validator';
+import {
+  IsString,
+  IsBoolean,
+  IsInt,
+  IsEnum,
+  IsPositive,
+} from 'class-validator';
 import { RuleType } from '@prisma/client';
 
 export class CreatePayrollPolicyRuleDto {
