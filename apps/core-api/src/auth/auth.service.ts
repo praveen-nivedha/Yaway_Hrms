@@ -1,8 +1,15 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { RegisterUserDto } from './dto/register-user.dto';
 import * as bcrypt from 'bcrypt';
+import { JwtPayload } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -13,32 +20,50 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user || !user.isActive) throw new UnauthorizedException('Invalid credentials');
+    const user = await this.prisma.user.findFirst({ where: { email } });
+    if (!user || !user.isActive)
+      throw new UnauthorizedException('Invalid credentials');
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('Invalid credentials');
 
-    const tokens = await this.generateTokens(user.id, user.email, user.role, user.organizationId);
+    const tokens = await this.generateTokens(
+      user.id,
+      user.email,
+      user.role,
+      user.organizationId,
+    );
     await this.storeRefreshToken(user.id, tokens.refreshToken);
 
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: { id: user.id, email: user.email, role: user.role, organizationId: user.organizationId },
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        organizationId: user.organizationId,
+      },
     };
   }
 
   async refresh(refreshToken: string) {
     try {
-      const payload = this.jwtService.verify(refreshToken, {
+      const payload = this.jwtService.verify<JwtPayload>(refreshToken, {
         secret: this.config.get('JWT_REFRESH_SECRET'),
       });
-      const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
+      const user = await this.prisma.user.findUnique({
+        where: { id: payload.sub },
+      });
       if (!user || user.refreshToken !== refreshToken) {
         throw new UnauthorizedException('Invalid refresh token');
       }
-      const tokens = await this.generateTokens(user.id, user.email, user.role, user.organizationId);
+      const tokens = await this.generateTokens(
+        user.id,
+        user.email,
+        user.role,
+        user.organizationId,
+      );
       await this.storeRefreshToken(user.id, tokens.refreshToken);
       return tokens;
     } catch {
@@ -47,10 +72,67 @@ export class AuthService {
   }
 
   async logout(userId: string) {
-    await this.prisma.user.update({ where: { id: userId }, data: { refreshToken: null } });
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { refreshToken: null },
+    });
   }
 
-  private async generateTokens(userId: string, email: string, role: string, organizationId: string) {
+  async register(dto: RegisterUserDto) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: dto.organizationId },
+      select: { id: true },
+    });
+    if (!organization) throw new NotFoundException('Organization not found');
+
+    const existingUser = await this.prisma.user.findFirst({
+      where: { email: dto.email, organizationId: dto.organizationId },
+    });
+    if (existingUser)
+      throw new ConflictException(`User '${dto.email}' already exists`);
+
+    if (dto.employeeId) {
+      const employee = await this.prisma.employee.findFirst({
+        where: { id: dto.employeeId, organizationId: dto.organizationId },
+        select: { id: true },
+      });
+      if (!employee)
+        throw new NotFoundException('Employee not found for organization');
+
+      const linkedUser = await this.prisma.user.findUnique({
+        where: { employeeId: dto.employeeId },
+      });
+      if (linkedUser)
+        throw new ConflictException('Employee already has a user account');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const user = await this.prisma.user.create({
+      data: {
+        organizationId: dto.organizationId,
+        email: dto.email,
+        passwordHash,
+        role: dto.role,
+        employeeId: dto.employeeId,
+      },
+    });
+
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId,
+      employeeId: user.employeeId,
+      isActive: user.isActive,
+    };
+  }
+
+  private async generateTokens(
+    userId: string,
+    email: string,
+    role: string,
+    organizationId: string,
+  ) {
     const payload = { sub: userId, email, role, organizationId };
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
@@ -66,6 +148,9 @@ export class AuthService {
   }
 
   private async storeRefreshToken(userId: string, token: string) {
-    await this.prisma.user.update({ where: { id: userId }, data: { refreshToken: token } });
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { refreshToken: token },
+    });
   }
 }

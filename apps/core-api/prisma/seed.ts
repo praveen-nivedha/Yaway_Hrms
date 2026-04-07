@@ -22,7 +22,7 @@ async function main() {
   // Create SUPER_ADMIN user
   const passwordHash = await bcrypt.hash('Admin@123', 10);
   await prisma.user.upsert({
-    where: { email: 'admin@yaway.tech' },
+    where: { email_organizationId: { email: 'admin@yaway.tech', organizationId: org.id } },
     update: {},
     create: {
       organizationId: org.id,
