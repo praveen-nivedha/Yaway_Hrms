@@ -1,4 +1,11 @@
-import { IsString, IsEmail, IsOptional, IsEnum, IsDateString, MinLength } from 'class-validator';
+import {
+  IsString,
+  IsEmail,
+  IsOptional,
+  IsEnum,
+  IsDateString,
+  MinLength,
+} from 'class-validator';
 import { EmploymentType, AttendanceMode } from '@prisma/client';
 
 export class CreateEmployeeDto {
@@ -40,6 +47,34 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsString()
   aadharNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  pfNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  esiNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  bankName?: string;
+
+  @IsOptional()
+  @IsString()
+  bankAccountNo?: string;
+
+  @IsOptional()
+  @IsString()
+  bankIfsc?: string;
+
+  @IsOptional()
+  @IsString()
+  managerId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  probationEndDate?: string;
 
   @IsString()
   @MinLength(8)
