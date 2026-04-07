@@ -3,6 +3,7 @@ import {
   useGetInboxQuery,
   useMarkNotificationReadMutation,
   useMarkAllNotificationsReadMutation,
+  type InAppNotification,
 } from '@/features/notifications/notificationsApi';
 
 function formatTime(dateStr: string): string {
@@ -27,6 +28,7 @@ export default function NotificationBell() {
 
   const { data, isLoading } = useGetInboxQuery(undefined, {
     pollingInterval: 30_000,
+    skipPollingIfUnfocused: true,
   });
 
   const [markRead] = useMarkNotificationReadMutation();
@@ -36,16 +38,24 @@ export default function NotificationBell() {
   const unreadCount = data?.unreadCount ?? 0;
 
   useEffect(() => {
+    if (!open) return;
     function handleMouseDown(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
     document.addEventListener('mousedown', handleMouseDown);
-    return () => document.removeEventListener('mousedown', handleMouseDown);
-  }, []);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
 
-  const handleNotificationClick = (notification: any) => {
+  const handleNotificationClick = (notification: InAppNotification) => {
     if (!notification.isRead) {
       markRead(notification.id);
     }
@@ -101,7 +111,7 @@ export default function NotificationBell() {
             ) : notifications.length === 0 ? (
               <div className="px-4 py-6 text-center text-sm text-gray-400">No notifications</div>
             ) : (
-              notifications.slice(0, 50).map((notification: any) => (
+              notifications.slice(0, 50).map((notification: InAppNotification) => (
                 <button
                   key={notification.id}
                   onClick={() => handleNotificationClick(notification)}

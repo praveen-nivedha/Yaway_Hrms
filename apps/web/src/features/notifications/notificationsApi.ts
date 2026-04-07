@@ -1,8 +1,16 @@
 import { api } from '@/app/api';
 
+export interface InAppNotification {
+  id: string;
+  title: string;
+  body?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export const notificationsApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getInbox: builder.query<{ notifications: any[]; unreadCount: number }, void>({
+    getInbox: builder.query<{ notifications: InAppNotification[]; unreadCount: number }, void>({
       query: () => '/notifications/inbox',
       transformResponse: (res: any) => res.data,
       providesTags: ['Notifications'],
