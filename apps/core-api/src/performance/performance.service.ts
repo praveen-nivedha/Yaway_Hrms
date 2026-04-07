@@ -1,7 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCycleDto } from './dto/create-cycle.dto';
-import { CycleStatus, EmployeeStatus, ReviewStatus } from '@prisma/client';
+import { CycleStatus, EmployeeStatus, ReviewStatus, ReviewType } from '@prisma/client';
 
 @Injectable()
 export class PerformanceService {
@@ -29,27 +33,102 @@ export class PerformanceService {
       where: { organizationId, status: EmployeeStatus.ACTIVE },
     });
 
+    // Find the default reviewer: first HR_ADMIN employee in the org
+    const hrEmployee = await this.prisma.employee.findFirst({
+      where: {
+        organizationId,
+        status: EmployeeStatus.ACTIVE,
+        user: { role: { in: ['HR_ADMIN', 'SUPER_ADMIN'] } },
+      },
+      select: { id: true },
+    });
+
     if (employees.length > 0) {
-      await this.prisma.performanceReview.createMany({
-        data: employees.map((emp) => ({
+      const reviewTypeOption = (dto as any).reviewType ?? 'MANAGER';
+      const isSelf = reviewTypeOption === 'SELF' || reviewTypeOption === 'THREE_SIXTY';
+      const isPeer = reviewTypeOption === 'PEER' || reviewTypeOption === 'THREE_SIXTY';
+
+      const reviewsData: Array<{
+        cycleId: string;
+        organizationId: string;
+        employeeId: string;
+        reviewerId: string;
+        reviewType: ReviewType;
+      }> = [];
+
+      employees.forEach((emp) => {
+        // Manager review (always created)
+        reviewsData.push({
           cycleId: cycle.id,
           organizationId,
           employeeId: emp.id,
-          reviewerId: emp.id, // self-assigned default; can be updated
-        })),
+          reviewerId: hrEmployee?.id ?? emp.id,
+          reviewType: ReviewType.MANAGER,
+        });
+
+        // Self review
+        if (isSelf) {
+          reviewsData.push({
+            cycleId: cycle.id,
+            organizationId,
+            employeeId: emp.id,
+            reviewerId: emp.id,
+            reviewType: ReviewType.SELF,
+          });
+        }
       });
+
+      // Peer reviews: each employee reviews the next one (round-robin)
+      if (isPeer && employees.length > 1) {
+        employees.forEach((emp, idx) => {
+          const peer = employees[(idx + 1) % employees.length];
+          reviewsData.push({
+            cycleId: cycle.id,
+            organizationId,
+            employeeId: peer.id,
+            reviewerId: emp.id,
+            reviewType: ReviewType.PEER,
+          });
+        });
+      }
+
+      await this.prisma.performanceReview.createMany({ data: reviewsData });
     }
 
     return cycle;
   }
 
-  async completeCycle(id: string, organizationId: string) {
-    const cycle = await this.prisma.performanceCycle.findFirst({ where: { id, organizationId } });
-    if (!cycle) throw new NotFoundException('Cycle not found');
-    return this.prisma.performanceCycle.update({ where: { id }, data: { status: CycleStatus.COMPLETED } });
+  async assignReviewer(
+    reviewId: string,
+    reviewerId: string,
+    organizationId: string,
+  ) {
+    const review = await this.prisma.performanceReview.findFirst({
+      where: { id: reviewId, organizationId },
+    });
+    if (!review) throw new NotFoundException('Review not found');
+    return this.prisma.performanceReview.update({
+      where: { id: reviewId },
+      data: { reviewerId },
+    });
   }
 
-  async findAllReviews(organizationId: string, cycleId?: string, employeeId?: string) {
+  async completeCycle(id: string, organizationId: string) {
+    const cycle = await this.prisma.performanceCycle.findFirst({
+      where: { id, organizationId },
+    });
+    if (!cycle) throw new NotFoundException('Cycle not found');
+    return this.prisma.performanceCycle.update({
+      where: { id },
+      data: { status: CycleStatus.COMPLETED },
+    });
+  }
+
+  async findAllReviews(
+    organizationId: string,
+    cycleId?: string,
+    employeeId?: string,
+  ) {
     return this.prisma.performanceReview.findMany({
       where: {
         organizationId,
@@ -68,13 +147,20 @@ export class PerformanceService {
     overallRating: number,
     managerComments?: string,
   ) {
-    const review = await this.prisma.performanceReview.findFirst({ where: { id, organizationId } });
+    const review = await this.prisma.performanceReview.findFirst({
+      where: { id, organizationId },
+    });
     if (!review) throw new NotFoundException('Review not found');
-    if (review.status !== ReviewStatus.DRAFT) throw new BadRequestException('Review already submitted');
+    if (review.status !== ReviewStatus.DRAFT)
+      throw new BadRequestException('Review already submitted');
 
-    const cycle = await this.prisma.performanceCycle.findUnique({ where: { id: review.cycleId } });
+    const cycle = await this.prisma.performanceCycle.findUnique({
+      where: { id: review.cycleId },
+    });
     if (cycle?.status === CycleStatus.COMPLETED) {
-      throw new BadRequestException('Cannot submit review for a completed cycle');
+      throw new BadRequestException(
+        'Cannot submit review for a completed cycle',
+      );
     }
 
     return this.prisma.performanceReview.update({
@@ -89,15 +175,33 @@ export class PerformanceService {
     });
   }
 
-  async acknowledgeReview(id: string, organizationId: string, reviewEmployeeId: string, employeeComments?: string) {
-    const review = await this.prisma.performanceReview.findFirst({ where: { id, organizationId } });
+  async acknowledgeReview(
+    id: string,
+    organizationId: string,
+    userId: string,
+    employeeComments?: string,
+  ) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+      select: { id: true },
+    });
+    if (!employee) throw new BadRequestException('No employee profile found');
+    const review = await this.prisma.performanceReview.findFirst({
+      where: { id, organizationId },
+    });
     if (!review) throw new NotFoundException('Review not found');
-    if (review.employeeId !== reviewEmployeeId) throw new BadRequestException('You can only acknowledge your own review');
-    if (review.status !== ReviewStatus.SUBMITTED) throw new BadRequestException('Review not yet submitted');
+    if (review.employeeId !== employee.id)
+      throw new BadRequestException('You can only acknowledge your own review');
+    if (review.status !== ReviewStatus.SUBMITTED)
+      throw new BadRequestException('Review not yet submitted');
 
     return this.prisma.performanceReview.update({
       where: { id },
-      data: { employeeComments, status: ReviewStatus.ACKNOWLEDGED, acknowledgedAt: new Date() },
+      data: {
+        employeeComments,
+        status: ReviewStatus.ACKNOWLEDGED,
+        acknowledgedAt: new Date(),
+      },
     });
   }
 }
