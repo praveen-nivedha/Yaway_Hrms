@@ -23,7 +23,7 @@ export const leaveApi = api.injectEndpoints({
       providesTags: ['Leave'],
     }),
     createLeaveRequest: builder.mutation<any, any>({
-      query: (body) => ({ url: '/leave/requests', method: 'POST', body }),
+      query: (body) => ({ url: '/leave/request', method: 'POST', body }),
       transformResponse: (res: any) => res.data,
       invalidatesTags: ['Leave'],
     }),
@@ -33,6 +33,10 @@ export const leaveApi = api.injectEndpoints({
     }),
     rejectLeave: builder.mutation<any, { id: string; rejectionNote: string }>({
       query: ({ id, rejectionNote }) => ({ url: `/leave/requests/${id}/reject`, method: 'PATCH', body: { rejectionNote } }),
+      invalidatesTags: ['Leave'],
+    }),
+    encashLeave: builder.mutation<any, { leaveTypeId: string; days: number }>({
+      query: (body) => ({ url: '/leave/encashment', method: 'POST', body }),
       invalidatesTags: ['Leave'],
     }),
   }),
@@ -46,4 +50,5 @@ export const {
   useCreateLeaveRequestMutation,
   useApproveLeaveMutation,
   useRejectLeaveMutation,
+  useEncashLeaveMutation,
 } = leaveApi;

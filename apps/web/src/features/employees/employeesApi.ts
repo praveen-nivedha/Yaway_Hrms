@@ -1,5 +1,5 @@
 import { api } from '@/app/api';
-import type { Employee } from '@/types';
+import type { Employee, User } from '@/types';
 
 export const employeesApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -23,7 +23,24 @@ export const employeesApi = api.injectEndpoints({
       transformResponse: (res: any) => res.data,
       invalidatesTags: ['Employee'],
     }),
+    setEmployeeRole: builder.mutation<User, { id: string; role: User['role'] }>({
+      query: ({ id, role }) => ({ url: `/employees/${id}/role`, method: 'PATCH', body: { role } }),
+      transformResponse: (res: any) => res.data,
+      invalidatesTags: ['Employee'],
+    }),
+    getOrgTree: builder.query<any[], void>({
+      query: () => '/employees/tree',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Employee'],
+    }),
   }),
 });
 
-export const { useGetEmployeesQuery, useGetEmployeeQuery, useCreateEmployeeMutation, useUpdateEmployeeMutation } = employeesApi;
+export const {
+  useGetEmployeesQuery,
+  useGetEmployeeQuery,
+  useCreateEmployeeMutation,
+  useUpdateEmployeeMutation,
+  useSetEmployeeRoleMutation,
+  useGetOrgTreeQuery,
+} = employeesApi;

@@ -5,19 +5,23 @@ export const expensesApi = api.injectEndpoints({
     getExpenses: builder.query<any[], { status?: string }>({
       query: (params) => ({ url: '/expenses', params }),
       transformResponse: (res: any) => res.data,
-      providesTags: ['Payroll'],
+      providesTags: ['Expense'],
     }),
     createExpense: builder.mutation<any, any>({
       query: (body) => ({ url: '/expenses', method: 'POST', body }),
-      invalidatesTags: ['Payroll'],
+      invalidatesTags: ['Expense'],
     }),
     approveExpense: builder.mutation<any, string>({
       query: (id) => ({ url: `/expenses/${id}/approve`, method: 'PATCH' }),
-      invalidatesTags: ['Payroll'],
+      invalidatesTags: ['Expense'],
     }),
     rejectExpense: builder.mutation<any, string>({
       query: (id) => ({ url: `/expenses/${id}/reject`, method: 'PATCH' }),
-      invalidatesTags: ['Payroll'],
+      invalidatesTags: ['Expense'],
+    }),
+    reimburseExpense: builder.mutation<any, string>({
+      query: (id) => ({ url: `/expenses/${id}/reimburse`, method: 'PATCH' }),
+      invalidatesTags: ['Expense'],
     }),
   }),
 });
@@ -27,4 +31,5 @@ export const {
   useCreateExpenseMutation,
   useApproveExpenseMutation,
   useRejectExpenseMutation,
+  useReimburseExpenseMutation,
 } = expensesApi;

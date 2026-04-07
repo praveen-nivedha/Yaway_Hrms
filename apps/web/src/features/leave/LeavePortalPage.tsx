@@ -8,11 +8,13 @@ import {
   useGetLeaveTypesQuery,
   useGetLeaveBalancesQuery,
   useCreateLeaveRequestMutation,
+  useEncashLeaveMutation,
 } from './leaveApi';
 import Table from '@/components/ui/Table';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
+import Modal from '@/components/ui/Modal';
 
 const schema = z.object({
   leaveTypeId: z.string().min(1, 'Leave type required'),
@@ -25,10 +27,13 @@ type LeaveForm = z.infer<typeof schema>;
 
 export default function LeavePortalPage() {
   const [showForm, setShowForm] = useState(false);
+  const [encashModal, setEncashModal] = useState<{ open: boolean; balance: any }>({ open: false, balance: null });
+  const [encashDays, setEncashDays] = useState(1);
   const { data: types } = useGetLeaveTypesQuery();
   const { data: balances, isLoading: loadingBalances } = useGetLeaveBalancesQuery({});
   const { data: requests, isLoading: loadingRequests } = useGetLeaveRequestsQuery({});
   const [createLeave, { isLoading: submitting }] = useCreateLeaveRequestMutation();
+  const [encashLeave, { isLoading: encashing }] = useEncashLeaveMutation();
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<LeaveForm>({
     resolver: zodResolver(schema),
@@ -42,6 +47,20 @@ export default function LeavePortalPage() {
       setShowForm(false);
     } catch {
       toast.error('Failed to submit leave request');
+    }
+  };
+
+  const handleEncash = async () => {
+    try {
+      const result = await encashLeave({
+        leaveTypeId: encashModal.balance.leaveTypeId,
+        days: encashDays,
+      }).unwrap();
+      toast.success(`Encashed ${result.encashedDays} days — ₹${result.amountRupees.toLocaleString('en-IN')}`);
+      setEncashModal({ open: false, balance: null });
+      setEncashDays(1);
+    } catch (err: any) {
+      toast.error(err?.data?.message ?? 'Encashment failed');
     }
   };
 
@@ -71,8 +90,17 @@ export default function LeavePortalPage() {
           {(balances ?? []).map((b: any) => (
             <div key={b.leaveTypeId} className="bg-white rounded-lg border border-gray-200 p-4">
               <p className="text-xs text-gray-500 mb-1">{b.leaveType?.name ?? b.leaveTypeId}</p>
-              <p className="text-2xl font-bold text-[#1E3A5F]">{b.remaining ?? 0}</p>
+              <p className="text-2xl font-bold" style={{ color: '#1E3A5F' }}>{b.remaining ?? 0}</p>
               <p className="text-xs text-gray-400">{b.used ?? 0} used of {b.total ?? 0}</p>
+              {(b.leaveType?.encashmentRate ?? 0) > 0 && (b.remaining ?? 0) > 0 && (
+                <button
+                  className="text-xs underline ml-0 mt-1 block"
+                  style={{ color: '#1E3A5F' }}
+                  onClick={() => { setEncashModal({ open: true, balance: b }); setEncashDays(1); }}
+                >
+                  Encash
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -118,6 +146,45 @@ export default function LeavePortalPage() {
 
       <h2 className="text-base font-semibold text-gray-700 mb-3">My Requests</h2>
       {loadingRequests ? <Spinner /> : <Table columns={columns} data={requests ?? []} />}
+
+      <Modal
+        open={encashModal.open}
+        onClose={() => setEncashModal({ open: false, balance: null })}
+        title="Encash Leave Days"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEncashModal({ open: false, balance: null })}>Cancel</Button>
+            <Button onClick={handleEncash} disabled={encashing}>
+              {encashing ? 'Processing...' : 'Confirm Encashment'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Available: <strong>{encashModal.balance?.remaining}</strong> days ·
+            ₹{encashModal.balance?.leaveType?.encashmentRate
+              ? (encashModal.balance.leaveType.encashmentRate / 100).toFixed(0)
+              : 0}/day
+          </p>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Days to Encash</label>
+            <input
+              type="number"
+              min={1}
+              max={encashModal.balance?.remaining ?? 1}
+              value={encashDays}
+              onChange={(e) => setEncashDays(Math.max(1, Number(e.target.value)))}
+              className="border border-gray-300 rounded-md px-3 py-2 text-sm w-32"
+            />
+          </div>
+          <p className="text-sm font-medium" style={{ color: '#1E3A5F' }}>
+            You will receive: ₹{encashModal.balance?.leaveType?.encashmentRate
+              ? ((encashModal.balance.leaveType.encashmentRate * encashDays) / 100).toLocaleString('en-IN')
+              : 0}
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }
