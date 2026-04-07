@@ -2,21 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { ConfigService } from '@nestjs/config';
+import { NotificationStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class NotificationsService {
-  private queue: Queue;
-
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
-  ) {
-    const connection = new IORedis(this.config.get<string>('REDIS_URL', 'redis://localhost:6379'), {
-      maxRetriesPerRequest: null,
-    });
-    this.queue = new Queue('notifications', { connection });
-  }
+  ) {}
 
   async publish(
     organizationId: string,
@@ -31,18 +25,36 @@ export class NotificationsService {
         organizationId,
         employeeId,
         event,
-        channel: channel as any,
-        status: 'QUEUED',
+        channel,
+        status: NotificationStatus.QUEUED,
       },
     });
 
-    await this.queue.add(event, {
-      event,
-      channel,
-      recipient,
-      data,
-      notificationLogId: log.id,
-    });
+    const connection = new IORedis(
+      this.config.get<string>('REDIS_URL', 'redis://localhost:6379'),
+      {
+        lazyConnect: true,
+        maxRetriesPerRequest: null,
+        enableOfflineQueue: false,
+      },
+    );
+    connection.on('error', () => {});
+
+    const queue = new Queue('notifications', { connection });
+    queue.on('error', () => {});
+
+    try {
+      await queue.add(event, {
+        event,
+        channel,
+        recipient,
+        data,
+        notificationLogId: log.id,
+      });
+    } finally {
+      await queue.close().catch(() => {});
+      await connection.quit().catch(() => {});
+    }
 
     return log;
   }
@@ -51,7 +63,7 @@ export class NotificationsService {
     return this.prisma.notificationLog.update({
       where: { id },
       data: {
-        status: status as any,
+        status: status as NotificationStatus,
         error,
         sentAt: status === 'SENT' ? new Date() : undefined,
       },
