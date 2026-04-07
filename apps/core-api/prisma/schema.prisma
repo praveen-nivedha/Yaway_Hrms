@@ -705,6 +705,7 @@ model PerformanceCycle {
   startDate      DateTime
   endDate        DateTime
   status         CycleStatus         @default(ACTIVE)
+  reviewType     ReviewType          @default(MANAGER)
   createdAt      DateTime            @default(now())
 
   organization   Organization        @relation(fields: [organizationId], references: [id])

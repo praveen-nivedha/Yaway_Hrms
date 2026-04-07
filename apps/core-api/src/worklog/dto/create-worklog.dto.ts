@@ -14,4 +14,16 @@ export class CreateWorklogDto {
 
   @IsDateString()
   date: string;
+
+  @IsOptional()
+  @IsString()
+  projectName?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  billable?: boolean;
+
+  @IsOptional()
+  @IsString()
+  clientName?: string;
 }

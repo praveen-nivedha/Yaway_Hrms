@@ -26,6 +26,7 @@ export class PerformanceService {
         name: dto.name,
         startDate: new Date(dto.startDate),
         endDate: new Date(dto.endDate),
+        reviewType: (dto.reviewType === 'THREE_SIXTY' ? ReviewType.MANAGER : (dto.reviewType as ReviewType | undefined)) ?? ReviewType.MANAGER,
       },
     });
 

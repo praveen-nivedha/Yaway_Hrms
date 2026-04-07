@@ -32,6 +32,9 @@ export class WorklogService {
         description: dto.description,
         date: new Date(dto.date),
         status: WorklogStatus.TODO,
+        projectName: dto.projectName,
+        billable: dto.billable ?? false,
+        clientName: dto.clientName,
       },
     });
   }
@@ -85,6 +88,9 @@ export class WorklogService {
         ...(dto.title && { title: dto.title }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.date && { date: new Date(dto.date) }),
+        ...(dto.projectName !== undefined && { projectName: dto.projectName }),
+        ...(dto.billable !== undefined && { billable: dto.billable }),
+        ...(dto.clientName !== undefined && { clientName: dto.clientName }),
       },
     });
   }

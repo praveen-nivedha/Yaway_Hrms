@@ -213,7 +213,7 @@ export class PayrollController {
   }
 
   @Patch('advances/:id/reject')
-  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
   rejectAdvance(
     @Param('id') id: string,
     @Req() req: AuthenticatedRequest,
