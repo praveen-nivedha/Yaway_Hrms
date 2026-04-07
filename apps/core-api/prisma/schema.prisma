@@ -108,6 +108,25 @@ enum NotificationStatus {
   FAILED
 }
 
+enum ReviewType {
+  SELF
+  PEER
+  MANAGER
+}
+
+enum CorrectionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AdvanceStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REPAID
+}
+
 // ─── Models ──────────────────────────────────────────────
 
 model Organization {
@@ -145,12 +164,17 @@ model Organization {
   performanceCycles        PerformanceCycle[]
   complianceReports        ComplianceReport[]
   announcements            Announcement[]
+  interviewRounds       InterviewRound[]
+  salaryAdvances        SalaryAdvance[]
+  inAppNotifications    InAppNotification[]
+  attendanceCorrections AttendanceCorrection[]
+  auditLogs             AuditLog[]
 }
 
 model User {
   id             String   @id @default(uuid())
   organizationId String
-  email          String   @unique
+  email          String
   passwordHash   String
   role           Role
   employeeId     String?  @unique
@@ -161,6 +185,8 @@ model User {
 
   organization Organization @relation(fields: [organizationId], references: [id])
   employee     Employee?    @relation(fields: [employeeId], references: [id])
+
+  @@unique([email, organizationId])
 }
 
 model Department {
@@ -199,6 +225,8 @@ model Employee {
   esiNumber        String?
   faceEncoding     String?
   attendanceMode   AttendanceMode @default(IP_WHITELIST)
+  managerId        String?
+  probationEndDate DateTime?
   bankAccountNo    String?
   bankIfsc         String?
   bankName         String?
@@ -218,6 +246,12 @@ model Employee {
   generatedPayrolls     GeneratedPayroll[]
   expenses              Expense[]
   expenseApprovals      Expense[]                  @relation("ExpenseApprovals")
+  manager               Employee?              @relation("EmployeeReports", fields: [managerId], references: [id])
+  reports               Employee[]             @relation("EmployeeReports")
+  salaryAdvances        SalaryAdvance[]
+  announcementReads     AnnouncementRead[]
+  inAppNotifications    InAppNotification[]
+  attendanceCorrections AttendanceCorrection[]
   worklogEntries        WorklogEntry[]
   notificationLogs      NotificationLog[]
 
@@ -348,7 +382,11 @@ model LeaveType {
   name           String
   code           String
   isPaid         Boolean        @default(true)
-  maxDaysPerYear Int            @default(12)
+  maxDaysPerYear       Int            @default(12)
+  encashmentRate       Int?
+  minAdvanceNoticeDays Int     @default(0)
+  blockOnProbation     Boolean @default(false)
+  maxConsecutiveDays   Int?
 
   organization   Organization   @relation(fields: [organizationId], references: [id])
   requests       LeaveRequest[]
@@ -513,6 +551,7 @@ model Expense {
   status         ExpenseStatus   @default(PENDING)
   approvedById   String?
   approvedAt     DateTime?
+  reimbursedAt   DateTime?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -534,6 +573,9 @@ model WorklogEntry {
   endTime         DateTime?
   durationMinutes Int?
   status          WorklogStatus @default(TODO)
+  projectName    String?
+  billable       Boolean @default(false)
+  clientName     String?
   date            DateTime      @db.Date
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
@@ -649,6 +691,8 @@ model JobApplication {
 
   jobPosting     JobPosting        @relation(fields: [jobPostingId], references: [id])
 
+  rounds         InterviewRound[]
+
   @@index([jobPostingId, status])
 }
 
@@ -677,6 +721,7 @@ model PerformanceReview {
   overallRating    Int?
   managerComments  String?
   employeeComments String?
+  reviewType       ReviewType   @default(MANAGER)
   status           ReviewStatus @default(DRAFT)
   submittedAt      DateTime?
   acknowledgedAt   DateTime?
@@ -714,6 +759,117 @@ model Announcement {
   expiresAt      DateTime?
   createdById    String
   createdAt      DateTime  @default(now())
+  reads          AnnouncementRead[]
 
   organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+// ─── Enterprise Extensions ────────────────────────────────
+
+model InterviewRound {
+  id              String          @id @default(uuid())
+  organizationId  String
+  applicationId   String
+  roundNumber     Int
+  roundType       String
+  scheduledAt     DateTime?
+  conductedById   String?
+  result          String?
+  notes           String?
+  createdAt       DateTime        @default(now())
+
+  organization    Organization    @relation(fields: [organizationId], references: [id])
+  application     JobApplication  @relation(fields: [applicationId], references: [id])
+
+  @@index([applicationId])
+}
+
+model SalaryAdvance {
+  id              String        @id @default(uuid())
+  organizationId  String
+  employeeId      String
+  amount          Int
+  reason          String?
+  status          AdvanceStatus @default(PENDING)
+  approvedById    String?
+  approvedAt      DateTime?
+  deductFromMonth Int?
+  deductFromYear  Int?
+  deductedMonths  Int           @default(0)
+  totalMonths     Int           @default(1)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  organization    Organization  @relation(fields: [organizationId], references: [id])
+  employee        Employee      @relation(fields: [employeeId], references: [id])
+
+  @@index([organizationId, employeeId])
+  @@index([organizationId, status])
+}
+
+model AnnouncementRead {
+  id              String       @id @default(uuid())
+  announcementId  String
+  employeeId      String
+  readAt          DateTime     @default(now())
+
+  announcement    Announcement @relation(fields: [announcementId], references: [id])
+  employee        Employee     @relation(fields: [employeeId], references: [id])
+
+  @@unique([announcementId, employeeId])
+}
+
+model InAppNotification {
+  id             String       @id @default(uuid())
+  organizationId String
+  employeeId     String
+  title          String
+  body           String
+  type           String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  employee       Employee     @relation(fields: [employeeId], references: [id])
+
+  @@index([employeeId, readAt])
+  @@index([organizationId, createdAt])
+}
+
+model AttendanceCorrection {
+  id                  String           @id @default(uuid())
+  organizationId      String
+  employeeId          String
+  date                DateTime         @db.Date
+  requestedCheckIn    DateTime?
+  requestedCheckOut   DateTime?
+  reason              String
+  status              CorrectionStatus @default(PENDING)
+  reviewedById        String?
+  reviewedAt          DateTime?
+  reviewNote          String?
+  createdAt           DateTime         @default(now())
+
+  organization        Organization     @relation(fields: [organizationId], references: [id])
+  employee            Employee         @relation(fields: [employeeId], references: [id])
+
+  @@index([organizationId, status])
+  @@index([employeeId])
+}
+
+model AuditLog {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  action         String
+  entity         String
+  entityId       String
+  changes        Json?
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([entity, entityId])
 }
