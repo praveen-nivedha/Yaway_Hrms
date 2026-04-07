@@ -49,25 +49,24 @@ export default function PayslipPage() {
                 <div>
                   <h3 className="text-sm font-semibold text-gray-700 mb-3 pb-1 border-b">Earnings</h3>
                   <div className="space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-gray-500">Basic Salary</span><span>₹{(selected.basicSalary ?? 0).toLocaleString('en-IN')}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">HRA</span><span>₹{(selected.hra ?? 0).toLocaleString('en-IN')}</span></div>
-                    <div className="flex justify-between font-semibold border-t pt-2"><span>Gross</span><span>₹{(selected.grossSalary ?? 0).toLocaleString('en-IN')}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Basic Salary</span><span>₹{((selected.basicSalary ?? 0) / 100).toLocaleString('en-IN')}</span></div>
+                    <div className="flex justify-between font-semibold border-t pt-2"><span>Gross</span><span>₹{((selected.grossSalary ?? 0) / 100).toLocaleString('en-IN')}</span></div>
                   </div>
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-gray-700 mb-3 pb-1 border-b">Deductions</h3>
                   <div className="space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-gray-500">PF (Employee)</span><span>₹{(selected.pfEmployee ?? 0).toLocaleString('en-IN')}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">ESI (Employee)</span><span>₹{(selected.esiEmployee ?? 0).toLocaleString('en-IN')}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">Prof. Tax</span><span>₹{(selected.pt ?? 0).toLocaleString('en-IN')}</span></div>
-                    <div className="flex justify-between"><span className="text-gray-500">TDS</span><span>₹{(selected.tds ?? 0).toLocaleString('en-IN')}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">PF (Employee)</span><span>₹{((selected.pfEmployee ?? 0) / 100).toLocaleString('en-IN')}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">ESI (Employee)</span><span>₹{((selected.esiEmployee ?? 0) / 100).toLocaleString('en-IN')}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">Prof. Tax</span><span>₹{((selected.pt ?? 0) / 100).toLocaleString('en-IN')}</span></div>
+                    <div className="flex justify-between"><span className="text-gray-500">TDS</span><span>₹{((selected.tds ?? 0) / 100).toLocaleString('en-IN')}</span></div>
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 pt-4 border-t flex justify-between items-center">
                 <span className="font-semibold text-gray-900">Net Salary</span>
-                <span className="text-xl font-bold text-[#1E3A5F]">₹{(selected.netSalary ?? 0).toLocaleString('en-IN')}</span>
+                <span className="text-xl font-bold text-[#1E3A5F]">₹{((selected.netSalary ?? 0) / 100).toLocaleString('en-IN')}</span>
               </div>
 
               {selected.payslipUrl && (

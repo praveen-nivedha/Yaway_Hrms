@@ -12,12 +12,12 @@ export const performanceApi = api.injectEndpoints({
       invalidatesTags: ['Performance'],
     }),
     getReviews: builder.query<any[], string>({
-      query: (cycleId) => `/performance/cycles/${cycleId}/reviews`,
+      query: (cycleId) => ({ url: '/performance/reviews', params: { cycleId } }),
       transformResponse: (res: any) => res.data,
       providesTags: ['Performance'],
     }),
     submitReview: builder.mutation<any, { id: string; data: any }>({
-      query: ({ id, data }) => ({ url: `/performance/reviews/${id}/submit`, method: 'PATCH', body: data }),
+      query: ({ id, data }) => ({ url: `/performance/reviews/${id}/goals`, method: 'PATCH', body: data }),
       invalidatesTags: ['Performance'],
     }),
     acknowledgeReview: builder.mutation<any, string>({

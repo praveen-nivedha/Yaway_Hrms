@@ -17,18 +17,18 @@ export const payrollApi = api.injectEndpoints({
       providesTags: ['Payroll'],
     }),
     setSalary: builder.mutation<any, { employeeId: string; data: any }>({
-      query: ({ employeeId, data }) => ({ url: `/payroll/salaries/${employeeId}`, method: 'PUT', body: data }),
+      query: ({ employeeId, data }) => ({ url: `/payroll/salary/${employeeId}`, method: 'POST', body: data }),
       invalidatesTags: ['Payroll'],
     }),
-    generatePayroll: builder.mutation<any, { employeeId: string; month: number; year: number }>({
-      query: ({ employeeId, ...body }) => ({ url: `/payroll/generate/${employeeId}`, method: 'POST', body }),
+    generatePayroll: builder.mutation<any, { employeeId: string; month: string }>({
+      query: ({ employeeId, month }) => ({ url: '/payroll/generate', method: 'POST', params: { employeeId, month } }),
       invalidatesTags: ['Payroll'],
     }),
-    generateAllPayroll: builder.mutation<any, { month: number; year: number }>({
-      query: (body) => ({ url: '/payroll/generate/all', method: 'POST', body }),
+    generateAllPayroll: builder.mutation<any, { month: string }>({
+      query: ({ month }) => ({ url: '/payroll/generate/all', method: 'POST', params: { month } }),
       invalidatesTags: ['Payroll'],
     }),
-    getPayrolls: builder.query<any[], { month: number; year: number }>({
+    getPayrolls: builder.query<any[], { month?: string }>({
       query: (params) => ({ url: '/payroll/generated', params }),
       transformResponse: (res: any) => res.data,
       providesTags: ['Payroll'],
@@ -39,7 +39,29 @@ export const payrollApi = api.injectEndpoints({
       providesTags: ['Payroll'],
     }),
     approvePayroll: builder.mutation<any, string>({
-      query: (id) => ({ url: `/payroll/generated/${id}/approve`, method: 'PATCH' }),
+      query: (id) => ({ url: `/payroll/${id}/approve`, method: 'PATCH' }),
+      invalidatesTags: ['Payroll'],
+    }),
+    requestAdvance: builder.mutation<any, { amount: number; reason?: string; totalMonths?: number; deductFromMonth?: number; deductFromYear?: number }>({
+      query: (body) => ({ url: '/payroll/advance', method: 'POST', body }),
+      invalidatesTags: ['Payroll'],
+    }),
+    getMyAdvances: builder.query<any[], void>({
+      query: () => '/payroll/advances/my',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Payroll'],
+    }),
+    getAllAdvances: builder.query<any[], void>({
+      query: () => '/payroll/advances',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Payroll'],
+    }),
+    approveAdvance: builder.mutation<any, string>({
+      query: (id) => ({ url: `/payroll/advances/${id}/approve`, method: 'PATCH' }),
+      invalidatesTags: ['Payroll'],
+    }),
+    rejectAdvance: builder.mutation<any, string>({
+      query: (id) => ({ url: `/payroll/advances/${id}/reject`, method: 'PATCH' }),
       invalidatesTags: ['Payroll'],
     }),
   }),
@@ -55,4 +77,9 @@ export const {
   useGetPayrollsQuery,
   useGetMyPayrollsQuery,
   useApprovePayrollMutation,
+  useRequestAdvanceMutation,
+  useGetMyAdvancesQuery,
+  useGetAllAdvancesQuery,
+  useApproveAdvanceMutation,
+  useRejectAdvanceMutation,
 } = payrollApi;

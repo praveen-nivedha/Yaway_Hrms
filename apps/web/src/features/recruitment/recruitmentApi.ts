@@ -24,6 +24,19 @@ export const recruitmentApi = api.injectEndpoints({
       query: ({ id, status }) => ({ url: `/recruitment/applications/${id}/status`, method: 'PATCH', body: { status } }),
       invalidatesTags: ['Recruitment'],
     }),
+    getRounds: builder.query<any[], string>({
+      query: (applicationId) => `/recruitment/applications/${applicationId}/rounds`,
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Recruitment'],
+    }),
+    addRound: builder.mutation<any, { id: string; data: any }>({
+      query: ({ id, data }) => ({
+        url: `/recruitment/applications/${id}/rounds`,
+        method: 'POST',
+        body: data,
+      }),
+      invalidatesTags: ['Recruitment'],
+    }),
   }),
 });
 
@@ -33,4 +46,6 @@ export const {
   useGetApplicationsQuery,
   useCreateApplicationMutation,
   useUpdateApplicationStatusMutation,
+  useGetRoundsQuery,
+  useAddRoundMutation,
 } = recruitmentApi;

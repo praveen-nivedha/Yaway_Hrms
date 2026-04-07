@@ -8,10 +8,9 @@ export default function SalariesPage() {
   const columns = [
     { key: 'employee', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : r.employeeId },
     { key: 'employeeCode', header: 'Code', render: (r: any) => r.employee?.employeeCode ?? '-' },
-    { key: 'basicSalary', header: 'Basic Salary', render: (r: any) => `₹${(r.basicSalary ?? 0).toLocaleString('en-IN')}` },
-    { key: 'hra', header: 'HRA', render: (r: any) => `₹${(r.hra ?? 0).toLocaleString('en-IN')}` },
-    { key: 'specialAllowance', header: 'Special Allow.', render: (r: any) => `₹${(r.specialAllowance ?? 0).toLocaleString('en-IN')}` },
-    { key: 'grossSalary', header: 'Gross', render: (r: any) => `₹${(r.grossSalary ?? 0).toLocaleString('en-IN')}` },
+    { key: 'basicSalary', header: 'Basic Salary', render: (r: any) => `₹${((r.basicSalary ?? 0) / 100).toLocaleString('en-IN')}` },
+    { key: 'grossSalary', header: 'Gross Salary', render: (r: any) => `₹${((r.grossSalary ?? 0) / 100).toLocaleString('en-IN')}` },
+    { key: 'tdsRegime', header: 'TDS Regime', render: (r: any) => r.tdsRegime ?? '-' },
   ];
 
   if (isLoading) return <Spinner />;

@@ -10,13 +10,14 @@ export default function PayrollGeneratePage() {
   const now = new Date();
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [year, setYear] = useState(now.getFullYear());
-  const { data: payrolls, isLoading } = useGetPayrollsQuery({ month, year });
+  const monthStr = `${year}-${String(month).padStart(2, '0')}`;
+  const { data: payrolls, isLoading } = useGetPayrollsQuery({ month: monthStr });
   const [generateAll, { isLoading: generating }] = useGenerateAllPayrollMutation();
   const [approvePayroll] = useApprovePayrollMutation();
 
   const handleGenerate = async () => {
     try {
-      await generateAll({ month, year }).unwrap();
+      await generateAll({ month: monthStr }).unwrap();
       toast.success('Payroll generated for all employees');
     } catch {
       toast.error('Failed to generate payroll');
@@ -38,9 +39,9 @@ export default function PayrollGeneratePage() {
 
   const columns = [
     { key: 'employee', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : r.employeeId },
-    { key: 'basicSalary', header: 'Basic', render: (r: any) => `₹${(r.basicSalary ?? 0).toLocaleString('en-IN')}` },
-    { key: 'grossSalary', header: 'Gross', render: (r: any) => `₹${(r.grossSalary ?? 0).toLocaleString('en-IN')}` },
-    { key: 'netSalary', header: 'Net', render: (r: any) => `₹${(r.netSalary ?? 0).toLocaleString('en-IN')}` },
+    { key: 'basicSalary', header: 'Basic', render: (r: any) => `₹${((r.basicSalary ?? 0) / 100).toLocaleString('en-IN')}` },
+    { key: 'grossSalary', header: 'Gross', render: (r: any) => `₹${((r.grossSalary ?? 0) / 100).toLocaleString('en-IN')}` },
+    { key: 'netSalary', header: 'Net', render: (r: any) => `₹${((r.netSalary ?? 0) / 100).toLocaleString('en-IN')}` },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
     {
       key: 'actions', header: '', render: (r: any) => r.status === 'DRAFT' ? (

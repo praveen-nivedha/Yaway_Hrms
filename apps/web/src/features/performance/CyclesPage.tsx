@@ -16,7 +16,7 @@ export default function CyclesPage() {
   const [createCycle, { isLoading: creating }] = useCreateCycleMutation();
 
   const { register, handleSubmit, reset } = useForm({
-    defaultValues: { name: '', startDate: '', endDate: '' },
+    defaultValues: { name: '', startDate: '', endDate: '', reviewType: 'MANAGER' },
   });
 
   const onSubmit = async (data: any) => {
@@ -60,6 +60,22 @@ export default function CyclesPage() {
           <Input label="Cycle Name" {...register('name')} />
           <Input label="Start Date" type="date" {...register('startDate')} />
           <Input label="End Date" type="date" {...register('endDate')} />
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Review Type</label>
+            <select
+              {...register('reviewType')}
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm"
+              defaultValue="MANAGER"
+            >
+              <option value="MANAGER">Manager Review (default)</option>
+              <option value="SELF">Self Assessment</option>
+              <option value="PEER">Peer Review</option>
+              <option value="THREE_SIXTY">360° (Manager + Self + Peer)</option>
+            </select>
+            <p className="mt-1 text-xs text-gray-400">
+              360° creates manager, self-assessment, and peer reviews for each employee.
+            </p>
+          </div>
         </form>
       </Modal>
     </div>
