@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { useGetOrganizationQuery } from '@/features/organization/organizationApi';
 
 interface NavItem {
   label: string;
@@ -11,28 +12,35 @@ interface NavItem {
 }
 
 const ADMIN_NAV: NavItem[] = [
-  { label: 'Dashboard', path: '/dashboard', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: '⊞' },
-  { label: 'Employees', path: '/employees', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: '👥' },
-  { label: 'Departments', path: '/departments', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: '🏢' },
-  { label: 'Attendance', path: '/attendance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: '📅' },
-  { label: 'Leave', path: '/leave', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: '🏖' },
-  { label: 'Payroll', path: '/payroll', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: '💰' },
-  { label: 'Shifts', path: '/shifts', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: '🕒' },
-  { label: 'Expenses', path: '/expenses', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: '🧾' },
-  { label: 'Recruitment', path: '/recruitment', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], feature: 'recruitment', icon: '🔍' },
-  { label: 'Performance', path: '/performance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], feature: 'performance', icon: '⭐' },
-  { label: 'Compliance', path: '/compliance', roles: ['SUPER_ADMIN', 'HR_ADMIN'], feature: 'compliance', icon: '📋' },
-  { label: 'Announcements', path: '/announcements', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: '📢' },
-  { label: 'Settings', path: '/settings', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: '⚙' },
+  { label: 'Dashboard', path: '/dashboard', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'DB' },
+  { label: 'Employees', path: '/employees', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'EM' },
+  { label: 'Org Chart', path: '/employees/org-chart', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'OC' },
+  { label: 'Departments', path: '/departments', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'DP' },
+  { label: 'Attendance', path: '/attendance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'AT' },
+  { label: 'Attendance Settings', path: '/attendance-settings', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'AS' },
+  { label: 'Corrections', path: '/attendance/corrections', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'CR' },
+  { label: 'Leave', path: '/leave', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'LV' },
+  { label: 'Payroll', path: '/payroll', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'PY' },
+  { label: 'Salary Advance', path: '/payroll/advance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'SA' },
+  { label: 'Shifts', path: '/shifts', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'SH' },
+  { label: 'Expenses', path: '/expenses', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'EX' },
+  { label: 'Recruitment', path: '/recruitment', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], feature: 'recruitment', icon: 'RC' },
+  { label: 'Performance', path: '/performance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], feature: 'performance', icon: 'PF' },
+  { label: 'Compliance', path: '/compliance', roles: ['SUPER_ADMIN', 'HR_ADMIN'], feature: 'compliance', icon: 'CP' },
+  { label: 'Announcements', path: '/announcements', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'AN' },
+  { label: 'Audit Log', path: '/audit-log', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'AL' },
+  { label: 'Settings', path: '/settings', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'ST' },
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
-  { label: 'Profile', path: '/employee/profile', roles: ['EMPLOYEE'], icon: '👤' },
-  { label: 'Attendance', path: '/employee/attendance', roles: ['EMPLOYEE'], icon: '📅' },
-  { label: 'Leave', path: '/employee/leave', roles: ['EMPLOYEE'], icon: '🏖' },
-  { label: 'Payslip', path: '/employee/payslip', roles: ['EMPLOYEE'], icon: '💰' },
-  { label: 'Worklog', path: '/employee/worklog', roles: ['EMPLOYEE'], icon: '📝' },
-  { label: 'Announcements', path: '/employee/announcements', roles: ['EMPLOYEE'], icon: '📢' },
+  { label: 'Profile', path: '/employee/profile', roles: ['EMPLOYEE'], icon: 'ME' },
+  { label: 'Attendance', path: '/employee/attendance', roles: ['EMPLOYEE'], icon: 'AT' },
+  { label: 'Leave', path: '/employee/leave', roles: ['EMPLOYEE'], icon: 'LV' },
+  { label: 'Payslip', path: '/employee/payslip', roles: ['EMPLOYEE'], icon: 'PY' },
+  { label: 'Worklog', path: '/employee/worklog', roles: ['EMPLOYEE'], icon: 'WL' },
+  { label: 'Announcements', path: '/employee/announcements', roles: ['EMPLOYEE'], icon: 'AN' },
+  { label: 'Corrections', path: '/employee/attendance-correction', roles: ['EMPLOYEE'], icon: 'CR' },
+  { label: 'Salary Advance', path: '/employee/salary-advance', roles: ['EMPLOYEE'], icon: 'SA' },
 ];
 
 interface SidebarProps {
@@ -41,6 +49,7 @@ interface SidebarProps {
 
 export default function Sidebar({ variant }: SidebarProps) {
   const { user } = useAuth();
+  const { data: org } = useGetOrganizationQuery();
   const recruitmentEnabled = useFeatureFlag('recruitment');
   const performanceEnabled = useFeatureFlag('performance');
   const complianceEnabled = useFeatureFlag('compliance');
@@ -60,22 +69,33 @@ export default function Sidebar({ variant }: SidebarProps) {
   });
 
   return (
-    <aside className="w-60 bg-[#1E3A5F] text-white min-h-screen flex flex-col">
-      <div className="p-4 border-b border-white/10">
-        <span className="text-lg font-bold">YawayTech HRMS</span>
+    <aside
+      className="sticky top-0 flex h-screen w-60 shrink-0 flex-col overflow-hidden text-white"
+      style={{ backgroundColor: org?.primaryColor ?? '#1E3A5F' }}
+    >
+      <div className="border-b border-white/10 px-4 py-4">
+        <div className="text-[11px] uppercase tracking-[0.24em] text-white/60">
+          HRMS
+        </div>
+        <div className="mt-1 text-lg font-semibold">
+          {org?.name ?? 'YawayTech'}
+        </div>
       </div>
-      <nav className="flex-1 p-2 space-y-0.5">
+
+      <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
         {visibleItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors ${
+              `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
                 isActive ? 'bg-white/20 font-medium' : 'hover:bg-white/10'
               }`
             }
           >
-            <span>{item.icon}</span>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-[10px] font-semibold tracking-[0.18em] text-white/90">
+              {item.icon}
+            </span>
             <span>{item.label}</span>
           </NavLink>
         ))}
