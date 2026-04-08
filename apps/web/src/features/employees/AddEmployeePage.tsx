@@ -14,9 +14,13 @@ const schema = z.object({
   lastName: z.string().min(1, 'Last name required'),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   phone: z.string().optional(),
+  employeeCode: z.string().min(1, 'Employee code required'),
   departmentId: z.string().min(1, 'Department required'),
   joiningDate: z.string().min(1, 'Joining date required'),
   attendanceMode: z.enum(['IP_WHITELIST', 'GEO_FENCE', 'KIOSK']),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  panNumber: z.string().optional(),
+  aadharNumber: z.string().optional(),
   pfNumber: z.string().optional(),
   esiNumber: z.string().optional(),
   bankAccountNo: z.string().optional(),
@@ -38,11 +42,16 @@ export default function AddEmployeePage() {
 
   const onSubmit = async (data: EmployeeForm) => {
     try {
-      await createEmployee(data).unwrap();
+      // Strip empty strings so optional fields don't fail API validation
+      const payload = Object.fromEntries(
+        Object.entries(data).filter(([, v]) => v !== '' && v !== undefined)
+      );
+      await createEmployee(payload).unwrap();
       toast.success('Employee created successfully');
       navigate('/employees');
-    } catch {
-      toast.error('Failed to create employee');
+    } catch (err: any) {
+      const msg = err?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to create employee'));
     }
   };
 
@@ -54,7 +63,9 @@ export default function AddEmployeePage() {
           <Input label="First Name" {...register('firstName')} error={errors.firstName?.message} />
           <Input label="Last Name" {...register('lastName')} error={errors.lastName?.message} />
           <Input label="Email" type="email" {...register('email')} error={errors.email?.message} />
+          <Input label="Employee Code" {...register('employeeCode')} error={errors.employeeCode?.message} />
           <Input label="Phone" {...register('phone')} />
+          <Input label="Password" type="password" {...register('password')} error={errors.password?.message} />
           <div>
             <Select label="Department" {...register('departmentId')} error={errors.departmentId?.message}>
               <option value="">Select department...</option>
@@ -74,6 +85,8 @@ export default function AddEmployeePage() {
         <div className="border-t border-gray-100 pt-4">
           <h3 className="text-sm font-medium text-gray-700 mb-3">Statutory Details</h3>
           <div className="grid grid-cols-2 gap-4">
+            <Input label="PAN Number" {...register('panNumber')} />
+            <Input label="Aadhar Number" {...register('aadharNumber')} />
             <Input label="PF Number" {...register('pfNumber')} />
             <Input label="ESI Number" {...register('esiNumber')} />
             <Input label="Bank Name" {...register('bankName')} />

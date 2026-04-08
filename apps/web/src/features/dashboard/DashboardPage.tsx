@@ -31,7 +31,7 @@ export default function DashboardPage() {
   const { data: stats, isLoading: loadingStats } = useGetDashboardStatsQuery();
   const { data: employees, isLoading: loadingEmp } = useGetEmployeesQuery({});
   const { data: pendingLeave } = useGetLeaveRequestsQuery({ status: 'PENDING' });
-  const { data: payrolls } = useGetPayrollsQuery({ month: now.getMonth() + 1, year: now.getFullYear() });
+  const { data: payrolls } = useGetPayrollsQuery({ month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}` });
 
   if (loadingStats || loadingEmp) return <Spinner />;
 
@@ -40,7 +40,7 @@ export default function DashboardPage() {
   const onLeave = stats?.onLeave ?? 0;
 
   const approvedPayroll = (payrolls ?? []).filter((p: any) => p.status === 'APPROVED' || p.status === 'PAID');
-  const totalPayroll = approvedPayroll.reduce((sum: number, p: any) => sum + (p.netSalary ?? 0), 0);
+  const totalPayroll = approvedPayroll.reduce((sum: number, p: any) => sum + (p.netSalary ?? 0), 0) / 100;
 
   return (
     <div>

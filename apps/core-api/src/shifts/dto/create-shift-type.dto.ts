@@ -1,4 +1,11 @@
-import { IsString, IsNumber, IsPositive, Matches, IsOptional, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsPositive,
+  Matches,
+  IsOptional,
+  IsBoolean,
+} from 'class-validator';
 
 export class CreateShiftTypeDto {
   @IsString()

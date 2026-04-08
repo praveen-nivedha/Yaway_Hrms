@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureTestApp } from './test-app';
 
 describe('Expenses (e2e)', () => {
   let app: INestApplication;
@@ -12,14 +13,13 @@ describe('Expenses (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app = configureTestApp(moduleFixture.createNestApplication());
     await app.init();
 
     const res = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'admin@yaway.tech', password: 'Admin@123' });
+      .send({ email: 'admin@yaway.tech', password: 'Admin@123' })
+      .expect(201);
     adminToken = res.body.data.accessToken;
   });
 
@@ -29,7 +29,12 @@ describe('Expenses (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/api/expenses')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ category: 'OFFICE_SUPPLIES', amount: 250000, date: '2026-04-01', description: 'Stationery for Q1' })
+      .send({
+        category: 'OFFICE_SUPPLIES',
+        amount: 250000,
+        date: '2026-04-01',
+        description: 'Stationery for Q1',
+      })
       .expect(201);
     expect(res.body.data.category).toBe('OFFICE_SUPPLIES');
     expect(res.body.data.status).toBe('PENDING');
@@ -74,7 +79,8 @@ describe('Expenses (e2e)', () => {
     const createRes = await request(app.getHttpServer())
       .post('/api/expenses')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ category: 'TRAVEL', amount: 100000, date: '2026-04-02' });
+      .send({ category: 'TRAVEL', amount: 100000, date: '2026-04-02' })
+      .expect(201);
     await request(app.getHttpServer())
       .delete(`/api/expenses/${createRes.body.data.id}`)
       .set('Authorization', `Bearer ${adminToken}`)

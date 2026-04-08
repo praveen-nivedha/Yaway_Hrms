@@ -13,7 +13,12 @@ export const departmentsApi = api.injectEndpoints({
       transformResponse: (res: any) => res.data,
       invalidatesTags: ['Department'],
     }),
+    updateDepartment: builder.mutation<Department, { id: string; data: Partial<Department> }>({
+      query: ({ id, data }) => ({ url: `/departments/${id}`, method: 'PATCH', body: data }),
+      transformResponse: (res: any) => res.data,
+      invalidatesTags: ['Department', 'Employee'],
+    }),
   }),
 });
 
-export const { useGetDepartmentsQuery, useCreateDepartmentMutation } = departmentsApi;
+export const { useGetDepartmentsQuery, useCreateDepartmentMutation, useUpdateDepartmentMutation } = departmentsApi;

@@ -1,7 +1,12 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateDepartmentDto } from './dto/create-department.dto';
 import { UpdateDepartmentDto } from './dto/update-department.dto';
+import { Role } from '@prisma/client';
 
 @Injectable()
 export class DepartmentsService {
@@ -15,7 +20,9 @@ export class DepartmentsService {
   }
 
   async findOne(id: string, organizationId: string) {
-    const dept = await this.prisma.department.findFirst({ where: { id, organizationId } });
+    const dept = await this.prisma.department.findFirst({
+      where: { id, organizationId },
+    });
     if (!dept) throw new NotFoundException('Department not found');
     return dept;
   }
@@ -24,12 +31,34 @@ export class DepartmentsService {
     const existing = await this.prisma.department.findUnique({
       where: { organizationId_code: { organizationId, code: dto.code } },
     });
-    if (existing) throw new ConflictException(`Department code '${dto.code}' already exists`);
+    if (existing)
+      throw new ConflictException(
+        `Department code '${dto.code}' already exists`,
+      );
     return this.prisma.department.create({ data: { ...dto, organizationId } });
   }
 
   async update(id: string, organizationId: string, dto: UpdateDepartmentDto) {
     await this.findOne(id, organizationId);
+    if (dto.headEmployeeId) {
+      const headEmployee = await this.prisma.employee.findFirst({
+        where: { id: dto.headEmployeeId, organizationId, departmentId: id },
+        select: { id: true, user: { select: { id: true, role: true } } },
+      });
+      if (!headEmployee) {
+        throw new NotFoundException(
+          'Department head must be an employee in this department',
+        );
+      }
+
+      if (headEmployee.user?.role === Role.EMPLOYEE) {
+        await this.prisma.user.update({
+          where: { id: headEmployee.user.id },
+          data: { role: Role.DEPT_HEAD },
+        });
+      }
+    }
+
     return this.prisma.department.update({ where: { id }, data: dto });
   }
 

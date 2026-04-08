@@ -1,7 +1,13 @@
-import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { FEATURE_KEY } from '../decorators/feature.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuthenticatedRequest } from '../types/authenticated-request';
 
 @Injectable()
 export class FeatureFlagGuard implements CanActivate {
@@ -17,7 +23,7 @@ export class FeatureFlagGuard implements CanActivate {
     ]);
     if (!feature) return true;
 
-    const { user } = context.switchToHttp().getRequest();
+    const { user } = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!user?.organizationId) return true;
 
     const org = await this.prisma.organization.findUnique({
@@ -27,7 +33,9 @@ export class FeatureFlagGuard implements CanActivate {
 
     const flags = (org?.featureFlags as Record<string, boolean>) ?? {};
     if (flags[feature] === false) {
-      throw new ForbiddenException(`Feature '${feature}' is not enabled for your organization`);
+      throw new ForbiddenException(
+        `Feature '${feature}' is not enabled for your organization`,
+      );
     }
     return true;
   }

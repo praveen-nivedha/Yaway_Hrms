@@ -5,28 +5,81 @@ import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class DocumentsService {
-  private queue: Queue;
+  constructor(private config: ConfigService) {}
 
-  constructor(private config: ConfigService) {
-    const connection = new IORedis(this.config.get<string>('REDIS_URL', 'redis://localhost:6379'), {
-      maxRetriesPerRequest: null,
+  async generatePayslip(
+    payrollId: string,
+    organizationId: string,
+    data: Record<string, unknown>,
+  ) {
+    return this.enqueue('PAYSLIP', {
+      type: 'PAYSLIP',
+      payrollId,
+      organizationId,
+      data,
     });
-    this.queue = new Queue('documents', { connection });
   }
 
-  async generatePayslip(payrollId: string, organizationId: string, data: Record<string, any>) {
-    return this.queue.add('PAYSLIP', { type: 'PAYSLIP', payrollId, organizationId, data });
+  async generateOfferLetter(
+    applicationId: string,
+    organizationId: string,
+    data: Record<string, unknown>,
+  ) {
+    return this.enqueue('OFFER_LETTER', {
+      type: 'OFFER_LETTER',
+      applicationId,
+      organizationId,
+      data,
+    });
   }
 
-  async generateOfferLetter(applicationId: string, organizationId: string, data: Record<string, any>) {
-    return this.queue.add('OFFER_LETTER', { type: 'OFFER_LETTER', applicationId, organizationId, data });
+  async generateForm16(
+    employeeId: string,
+    year: number,
+    organizationId: string,
+    data: Record<string, unknown>,
+  ) {
+    return this.enqueue('FORM16', {
+      type: 'FORM16',
+      employeeId,
+      year,
+      organizationId,
+      data,
+    });
   }
 
-  async generateForm16(employeeId: string, year: number, organizationId: string, data: Record<string, any>) {
-    return this.queue.add('FORM16', { type: 'FORM16', employeeId, year, organizationId, data });
+  async generateComplianceReport(
+    reportId: string,
+    organizationId: string,
+    data: Record<string, unknown>,
+  ) {
+    return this.enqueue('COMPLIANCE_REPORT', {
+      type: 'COMPLIANCE_REPORT',
+      reportId,
+      organizationId,
+      data,
+    });
   }
 
-  async generateComplianceReport(reportId: string, organizationId: string, data: Record<string, any>) {
-    return this.queue.add('COMPLIANCE_REPORT', { type: 'COMPLIANCE_REPORT', reportId, organizationId, data });
+  private async enqueue(name: string, payload: Record<string, unknown>) {
+    const connection = new IORedis(
+      this.config.get<string>('REDIS_URL', 'redis://localhost:6379'),
+      {
+        lazyConnect: true,
+        maxRetriesPerRequest: null,
+        enableOfflineQueue: false,
+      },
+    );
+    connection.on('error', () => {});
+
+    const queue = new Queue('documents', { connection });
+    queue.on('error', () => {});
+
+    try {
+      return await queue.add(name, payload);
+    } finally {
+      await queue.close().catch(() => {});
+      await connection.quit().catch(() => {});
+    }
   }
 }

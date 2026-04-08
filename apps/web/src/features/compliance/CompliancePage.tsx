@@ -16,17 +16,19 @@ export default function CompliancePage() {
   const [requestReport, { isLoading: requesting }] = useRequestReportMutation();
 
   const { register, handleSubmit, reset } = useForm({
-    defaultValues: { type: 'PF_CHALLAN', month: '', year: new Date().getFullYear() },
+    defaultValues: { type: 'PF', periodMonth: undefined as number | undefined, periodYear: new Date().getFullYear() },
   });
 
   const onSubmit = async (data: any) => {
     try {
-      await requestReport(data).unwrap();
+      const payload = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== '' && v !== undefined && !Number.isNaN(v)));
+      await requestReport(payload).unwrap();
       toast.success('Report requested');
       setRequestModal(false);
       reset();
-    } catch {
-      toast.error('Failed to request report');
+    } catch (err: any) {
+      const msg = err?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to request report'));
     }
   };
 
@@ -63,13 +65,14 @@ export default function CompliancePage() {
         </>}>
         <form className="space-y-3">
           <Select label="Report Type" {...register('type')}>
-            <option value="PF_CHALLAN">PF Challan</option>
-            <option value="ESI_CHALLAN">ESI Challan</option>
+            <option value="PF">PF Challan</option>
+            <option value="ESI">ESI Challan</option>
+            <option value="PT">Professional Tax</option>
             <option value="SALARY_REGISTER">Salary Register</option>
-            <option value="FORM_16">Form 16</option>
+            <option value="FORM16">Form 16</option>
           </Select>
-          <Input label="Month (1-12)" type="number" {...register('month')} />
-          <Input label="Year" type="number" {...register('year', { valueAsNumber: true })} />
+          <Input label="Month (1-12, optional)" type="number" {...register('periodMonth', { valueAsNumber: true })} />
+          <Input label="Year" type="number" {...register('periodYear', { valueAsNumber: true })} />
         </form>
       </Modal>
     </div>

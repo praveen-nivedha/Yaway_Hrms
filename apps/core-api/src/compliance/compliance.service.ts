@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DocumentsService } from '../documents/documents.service';
 import { RequestReportDto } from './dto/request-report.dto';
@@ -11,7 +11,11 @@ export class ComplianceService {
     private documents: DocumentsService,
   ) {}
 
-  async requestReport(organizationId: string, userId: string, dto: RequestReportDto) {
+  async requestReport(
+    organizationId: string,
+    userId: string,
+    dto: RequestReportDto,
+  ) {
     const report = await this.prisma.complianceReport.create({
       data: {
         type: dto.type,
@@ -23,11 +27,17 @@ export class ComplianceService {
       },
     });
 
-    await this.triggerGeneration(report.id, organizationId, dto).catch(() => {});
+    await this.triggerGeneration(report.id, organizationId, dto).catch(
+      () => {},
+    );
     return report;
   }
 
-  private async triggerGeneration(reportId: string, organizationId: string, dto: RequestReportDto) {
+  private async triggerGeneration(
+    reportId: string,
+    organizationId: string,
+    dto: RequestReportDto,
+  ) {
     const { type, periodMonth, periodYear } = dto;
 
     if (type === 'PF' || type === 'ESI') {
@@ -50,7 +60,10 @@ export class ComplianceService {
       }));
 
       await this.documents.generateComplianceReport(reportId, organizationId, {
-        type, periodMonth, periodYear, rows,
+        type,
+        periodMonth,
+        periodYear,
+        rows,
       });
     }
 
@@ -60,7 +73,10 @@ export class ComplianceService {
         include: { employee: { include: { department: true } } },
       });
       await this.documents.generateComplianceReport(reportId, organizationId, {
-        type, periodMonth, periodYear, payrolls,
+        type,
+        periodMonth,
+        periodYear,
+        payrolls,
       });
     }
   }
@@ -75,7 +91,11 @@ export class ComplianceService {
   async updateFileUrl(id: string, url: string) {
     return this.prisma.complianceReport.update({
       where: { id },
-      data: { fileUrl: url, status: ReportStatus.GENERATED, generatedAt: new Date() },
+      data: {
+        fileUrl: url,
+        status: ReportStatus.GENERATED,
+        generatedAt: new Date(),
+      },
     });
   }
 }

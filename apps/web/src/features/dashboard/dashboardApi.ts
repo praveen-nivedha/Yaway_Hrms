@@ -3,7 +3,7 @@ import { api } from '@/app/api';
 export const dashboardApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getDashboardStats: builder.query<any, void>({
-      query: () => '/attendance/today/summary',
+      query: () => '/attendance/stats',
       transformResponse: (res: any) => res.data,
     }),
   }),

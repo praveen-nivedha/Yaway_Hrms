@@ -1,4 +1,11 @@
-import { IsString, IsNumber, IsInt, IsOptional, IsBoolean, Min } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsInt,
+  IsOptional,
+  IsBoolean,
+  Min,
+} from 'class-validator';
 
 export class CreateOfficeLocationDto {
   @IsString() label: string;

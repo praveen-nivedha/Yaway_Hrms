@@ -1,4 +1,11 @@
-import { Controller, Patch, Param, Body, Headers, UnauthorizedException } from '@nestjs/common';
+import {
+  Controller,
+  Patch,
+  Param,
+  Body,
+  Headers,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -26,22 +33,27 @@ export class DocumentsController {
       include: { employee: { include: { user: true } } },
     });
 
-    await this.notifications.publish(
-      payroll.organizationId,
-      payroll.employeeId,
-      'PAYSLIP_READY',
-      'EMAIL',
-      {
-        email: payroll.employee.user?.email,
-        name: `${payroll.employee.firstName} ${payroll.employee.lastName}`,
-      },
-      {
-        month: new Date(payroll.periodYear, payroll.periodMonth - 1).toLocaleString('en-IN', { month: 'long' }),
-        year: payroll.periodYear,
-        netPay: (payroll.netSalary / 100).toLocaleString('en-IN'),
-        payslipUrl: body.url,
-      },
-    ).catch(() => {});
+    await this.notifications
+      .publish(
+        payroll.organizationId,
+        payroll.employeeId,
+        'PAYSLIP_READY',
+        'EMAIL',
+        {
+          email: payroll.employee.user?.email,
+          name: `${payroll.employee.firstName} ${payroll.employee.lastName}`,
+        },
+        {
+          month: new Date(
+            payroll.periodYear,
+            payroll.periodMonth - 1,
+          ).toLocaleString('en-IN', { month: 'long' }),
+          year: payroll.periodYear,
+          netPay: (payroll.netSalary / 100).toLocaleString('en-IN'),
+          payslipUrl: body.url,
+        },
+      )
+      .catch(() => {});
 
     return { success: true };
   }

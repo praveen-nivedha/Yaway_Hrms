@@ -2,10 +2,14 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import helmet from 'helmet';
 import { randomUUID } from 'crypto';
+import { NextFunction, Request, Response } from 'express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { AuthenticatedRequest } from './common/types/authenticated-request';
+
+type RequestWithId = Request & Pick<AuthenticatedRequest, 'requestId'>;
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
@@ -13,9 +17,14 @@ async function bootstrap() {
 
   app.use(helmet());
 
-  const allowedOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',');
+  const allowedOrigins = (
+    process.env.CORS_ORIGINS ?? 'http://localhost:5173'
+  ).split(',');
   app.enableCors({
-    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
@@ -25,14 +34,18 @@ async function bootstrap() {
     credentials: true,
   });
 
-  app.use((req: any, _res: any, next: () => void) => {
+  app.use((req: RequestWithId, _res: Response, next: NextFunction) => {
     req.requestId = randomUUID();
     next();
   });
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
   );
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new TransformInterceptor());
@@ -42,4 +55,4 @@ async function bootstrap() {
   console.log(`Core API running on port ${port}`);
 }
 
-bootstrap();
+void bootstrap();

@@ -1,34 +1,42 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { configureTestApp } from './test-app';
 
 describe('Payroll (e2e)', () => {
   let app: INestApplication;
+  let prisma: PrismaService;
   let adminToken: string;
   let policyId: string;
   let employeeId: string;
-  let generatedPayrollId: string;
+  const runId = randomUUID().slice(0, 8);
+  const departmentCode = `P${runId}`.toUpperCase();
+  const employeeCode = `PAY${runId}`.toUpperCase();
+  const employeeEmail = `payroll.${runId}@test.com`;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app = configureTestApp(moduleFixture.createNestApplication());
     await app.init();
+    prisma = moduleFixture.get(PrismaService);
 
     const res = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'admin@yaway.tech', password: 'Admin@123' });
+      .send({ email: 'admin@yaway.tech', password: 'Admin@123' })
+      .expect(201);
     adminToken = res.body.data.accessToken;
 
     const deptRes = await request(app.getHttpServer())
       .post('/api/departments')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ name: 'Payroll Dept', code: 'PAY' });
+      .send({ name: `Payroll Dept ${runId}`, code: departmentCode })
+      .expect(201);
 
     const empRes = await request(app.getHttpServer())
       .post('/api/employees')
@@ -36,16 +44,31 @@ describe('Payroll (e2e)', () => {
       .send({
         firstName: 'Payroll',
         lastName: 'Tester',
-        employeeCode: 'EMP-PAY-01',
+        email: employeeEmail,
+        employeeCode,
         departmentId: deptRes.body.data.id,
-        designation: 'Engineer',
-        dateOfJoining: '2025-01-01',
+        joiningDate: '2025-01-01',
+        employmentType: 'FULL_TIME',
         attendanceMode: 'IP_WHITELIST',
-      });
+        password: 'Employee@123',
+      })
+      .expect(201);
     employeeId = empRes.body.data.id;
   });
 
-  afterAll(() => app.close());
+  afterAll(async () => {
+    await prisma.employeeSalary.deleteMany({ where: { employeeId } });
+    await prisma.payrollPolicyRule.deleteMany({ where: { policyId } });
+    await prisma.payrollPolicy.deleteMany({ where: { id: policyId } });
+    await prisma.user.deleteMany({ where: { email: employeeEmail } });
+    await prisma.employee.deleteMany({
+      where: { organizationId: 'default-org-id', employeeCode },
+    });
+    await prisma.department.deleteMany({
+      where: { organizationId: 'default-org-id', code: departmentCode },
+    });
+    await app.close();
+  });
 
   it('POST /api/payroll/policies — creates a payroll policy with rules', async () => {
     const res = await request(app.getHttpServer())
@@ -54,8 +77,20 @@ describe('Payroll (e2e)', () => {
       .send({
         name: 'Standard Policy',
         rules: [
-          { name: 'HRA', ruleType: 'ALLOWANCE', appliesTo: 'basic', isPercentage: true, value: 4000 },
-          { name: 'Medical Allowance', ruleType: 'ALLOWANCE', appliesTo: 'fixed', isPercentage: false, value: 125000 },
+          {
+            name: 'HRA',
+            ruleType: 'ALLOWANCE',
+            appliesTo: 'basic',
+            isPercentage: true,
+            value: 4000,
+          },
+          {
+            name: 'Medical Allowance',
+            ruleType: 'ALLOWANCE',
+            appliesTo: 'fixed',
+            isPercentage: false,
+            value: 125000,
+          },
         ],
       })
       .expect(201);

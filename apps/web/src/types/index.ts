@@ -4,6 +4,7 @@ export interface User {
   role: 'SUPER_ADMIN' | 'HR_ADMIN' | 'HR_MANAGER' | 'DEPT_HEAD' | 'EMPLOYEE';
   organizationId: string;
   employeeId?: string;
+  isActive?: boolean;
 }
 
 export interface Organization {
@@ -20,6 +21,13 @@ export interface Department {
   name: string;
   code: string;
   defaultAttendanceMode: 'IP_WHITELIST' | 'GEO_FENCE' | 'KIOSK';
+  headEmployeeId?: string | null;
+}
+
+export interface EmployeeUserSummary {
+  email: string;
+  role: User['role'];
+  isActive: boolean;
 }
 
 export interface Employee {
@@ -34,11 +42,15 @@ export interface Employee {
   status: 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED';
   attendanceMode: 'IP_WHITELIST' | 'GEO_FENCE' | 'KIOSK';
   joiningDate: string;
+  panNumber?: string;
+  aadharNumber?: string;
   pfNumber?: string;
   esiNumber?: string;
   bankAccountNo?: string;
   bankIfsc?: string;
   bankName?: string;
+  faceEncoding?: string | null;
+  user?: EmployeeUserSummary | null;
 }
 
 export interface AttendanceDay {

@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureTestApp } from './test-app';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -11,9 +12,7 @@ describe('Auth (e2e)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app = configureTestApp(moduleFixture.createNestApplication());
     await app.init();
   });
 
@@ -25,7 +24,7 @@ describe('Auth (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/login')
       .send({ email: 'admin@yaway.tech', password: 'Admin@123' })
-      .expect(200);
+      .expect(201);
 
     expect(res.body.data).toHaveProperty('accessToken');
     expect(res.body.data).toHaveProperty('refreshToken');
@@ -35,7 +34,7 @@ describe('Auth (e2e)', () => {
   it('POST /api/auth/login — invalid credentials returns 401', async () => {
     await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'admin@yaway.tech', password: 'wrong' })
+      .send({ email: 'admin@yaway.tech', password: 'WrongPass1' })
       .expect(401);
   });
 

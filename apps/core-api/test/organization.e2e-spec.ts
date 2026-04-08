@@ -1,7 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { configureTestApp } from './test-app';
 
 describe('Organization (e2e)', () => {
   let app: INestApplication;
@@ -11,14 +12,13 @@ describe('Organization (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app = configureTestApp(moduleFixture.createNestApplication());
     await app.init();
 
     const res = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'admin@yaway.tech', password: 'Admin@123' });
+      .send({ email: 'admin@yaway.tech', password: 'Admin@123' })
+      .expect(201);
     adminToken = res.body.data.accessToken;
   });
 

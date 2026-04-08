@@ -1,8 +1,10 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { configureTestApp } from './test-app';
 
 describe('Employees (e2e)', () => {
   let app: INestApplication;
@@ -10,30 +12,42 @@ describe('Employees (e2e)', () => {
   let adminToken: string;
   let deptId: string;
   let employeeId: string;
+  const runId = randomUUID().slice(0, 8);
+  const departmentCode = `T${runId}`.toUpperCase();
+  const employeeCode = `EMP${runId}`.toUpperCase();
+  const employeeEmail = `raj.${runId}@test.com`;
 
   beforeAll(async () => {
-    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = configureTestApp(moduleFixture.createNestApplication());
     await app.init();
 
     prisma = moduleFixture.get(PrismaService);
 
     const loginRes = await request(app.getHttpServer())
       .post('/api/auth/login')
-      .send({ email: 'admin@yaway.tech', password: 'Admin@123' });
+      .send({ email: 'admin@yaway.tech', password: 'Admin@123' })
+      .expect(201);
     adminToken = loginRes.body.data.accessToken;
 
     const deptRes = await request(app.getHttpServer())
       .post('/api/departments')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ name: 'Test Dept', code: 'TST' });
+      .send({ name: `Test Dept ${runId}`, code: departmentCode })
+      .expect(201);
     deptId = deptRes.body.data.id;
   });
 
   afterAll(async () => {
-    await prisma.department.deleteMany({ where: { code: 'TST' } });
+    await prisma.user.deleteMany({ where: { email: employeeEmail } });
+    await prisma.employee.deleteMany({
+      where: { organizationId: 'default-org-id', employeeCode },
+    });
+    await prisma.department.deleteMany({
+      where: { organizationId: 'default-org-id', code: departmentCode },
+    });
     await app.close();
   });
 
@@ -44,8 +58,8 @@ describe('Employees (e2e)', () => {
       .send({
         firstName: 'Raj',
         lastName: 'Kumar',
-        email: 'raj.kumar@test.com',
-        employeeCode: 'EMP001',
+        email: employeeEmail,
+        employeeCode,
         departmentId: deptId,
         joiningDate: '2024-01-15',
         employmentType: 'FULL_TIME',
@@ -54,7 +68,7 @@ describe('Employees (e2e)', () => {
       .expect(201);
 
     expect(res.body.data.firstName).toBe('Raj');
-    expect(res.body.data.employeeCode).toBe('EMP001');
+    expect(res.body.data.employeeCode).toBe(employeeCode);
     employeeId = res.body.data.id;
   });
 

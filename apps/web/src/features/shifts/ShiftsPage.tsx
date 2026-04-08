@@ -28,7 +28,7 @@ export default function ShiftsPage() {
   const [createShiftType, { isLoading: creatingType }] = useCreateShiftTypeMutation();
   const [createAssignment, { isLoading: creatingAssign }] = useCreateAssignmentMutation();
 
-  const typeForm = useForm({ defaultValues: { name: '', startTime: '', endTime: '', graceMins: 0 } });
+  const typeForm = useForm({ defaultValues: { name: '', startTime: '', endTime: '', totalHours: 8 } });
   const assignForm = useForm({ defaultValues: { employeeId: '', shiftTypeId: '', effectiveFrom: '' } });
 
   const onCreateType = async (data: any) => {
@@ -57,7 +57,7 @@ export default function ShiftsPage() {
     { key: 'name', header: 'Name' },
     { key: 'startTime', header: 'Start' },
     { key: 'endTime', header: 'End' },
-    { key: 'graceMins', header: 'Grace (mins)' },
+    { key: 'totalHours', header: 'Total Hours' },
   ];
 
   const assignColumns = [
@@ -95,7 +95,7 @@ export default function ShiftsPage() {
           <Input label="Name" {...typeForm.register('name')} />
           <Input label="Start Time (HH:MM)" {...typeForm.register('startTime')} placeholder="09:00" />
           <Input label="End Time (HH:MM)" {...typeForm.register('endTime')} placeholder="18:00" />
-          <Input label="Grace Minutes" type="number" {...typeForm.register('graceMins', { valueAsNumber: true })} />
+          <Input label="Total Hours" type="number" {...typeForm.register('totalHours', { valueAsNumber: true })} />
         </form>
       </Modal>
 

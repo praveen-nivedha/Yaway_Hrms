@@ -1,4 +1,12 @@
-import { IsEnum, IsInt, IsPositive, IsDateString, IsString, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsPositive,
+  IsDateString,
+  IsString,
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
 import { ExpenseCategory } from '@prisma/client';
 
 export class CreateExpenseDto {
