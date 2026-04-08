@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
+import { EmployeeStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export interface JwtPayload {
@@ -30,11 +31,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         employee: {
           select: {
             departmentId: true,
+            status: true,
           },
         },
       },
     });
     if (!user || !user.isActive) throw new UnauthorizedException();
+    if (
+      user.employee &&
+      (user.employee.status === EmployeeStatus.RESIGNED ||
+        user.employee.status === EmployeeStatus.TERMINATED)
+    ) {
+      throw new UnauthorizedException();
+    }
     return user;
   }
 }

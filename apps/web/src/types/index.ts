@@ -25,9 +25,44 @@ export interface Department {
 }
 
 export interface EmployeeUserSummary {
+  id?: string;
   email: string;
   role: User['role'];
   isActive: boolean;
+}
+
+export interface EmployeeSeparation {
+  id: string;
+  type: 'RESIGNED' | 'TERMINATED';
+  effectiveDate: string;
+  lastWorkingDate?: string | null;
+  reason: string;
+  clearanceNotes?: string | null;
+  settlementStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'WAIVED';
+  settlementNotes?: string | null;
+  accessRevoked: boolean;
+  assetsReturned: boolean;
+  knowledgeTransferNotes?: string | null;
+  reassignReportsToEmployeeId?: string | null;
+  completedAt?: string | null;
+  reinstatedAt?: string | null;
+  reinstatementReason?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reassignReportsTo?: {
+    id: string;
+    employeeCode: string;
+    firstName: string;
+    lastName: string;
+  } | null;
+  initiatedByUser?: {
+    id: string;
+    email: string;
+  } | null;
+  reinstatedByUser?: {
+    id: string;
+    email: string;
+  } | null;
 }
 
 export interface Employee {
@@ -40,6 +75,7 @@ export interface Employee {
   departmentId: string;
   department?: Department;
   status: 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED';
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERN';
   attendanceMode: 'IP_WHITELIST' | 'GEO_FENCE' | 'KIOSK';
   joiningDate: string;
   panNumber?: string;

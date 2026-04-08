@@ -135,6 +135,8 @@ export class PayrollService {
     });
     if (!employee) throw new NotFoundException('Employee not found');
 
+    await this.assertPayrollGenerationAllowed(employeeId, organizationId, month, year);
+
     const calc = await this.calculationService.calculate(
       employeeId,
       organizationId,
@@ -311,5 +313,31 @@ export class PayrollService {
       where: { id },
       data: { status: PayrollStatus.APPROVED },
     });
+  }
+
+  private async assertPayrollGenerationAllowed(
+    employeeId: string,
+    organizationId: string,
+    month: number,
+    year: number,
+  ) {
+    const latestSeparation = await this.prisma.employeeSeparation.findFirst({
+      where: { organizationId, employeeId },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!latestSeparation || latestSeparation.reinstatedAt) {
+      return;
+    }
+
+    const cutoffYear = latestSeparation.effectiveDate.getFullYear();
+    const cutoffMonth = latestSeparation.effectiveDate.getMonth() + 1;
+    const requestedAfterCutoff =
+      year > cutoffYear || (year === cutoffYear && month > cutoffMonth);
+
+    if (requestedAfterCutoff) {
+      throw new BadRequestException(
+        `Payroll cannot be generated after employee separation. Final eligible payroll period is ${cutoffYear}-${String(cutoffMonth).padStart(2, '0')}.`,
+      );
+    }
   }
 }

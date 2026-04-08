@@ -7,6 +7,9 @@ import Spinner from '@/components/ui/Spinner';
 const LoginPage = lazy(() => import('@/features/auth/LoginPage'));
 const AdminLayout = lazy(() => import('@/components/layout/AdminLayout'));
 const EmployeeLayout = lazy(() => import('@/components/layout/EmployeeLayout'));
+const KioskAttendancePage = lazy(
+  () => import('@/features/attendance/KioskAttendancePage'),
+);
 
 function PrivateRoute({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const { user, isAuthenticated } = useAuth();
@@ -21,6 +24,7 @@ export default function App() {
       <Suspense fallback={<Spinner />}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/kiosk" element={<KioskAttendancePage />} />
           <Route path="/" element={<Navigate to="/login" replace />} />
 
           <Route path="/employee/*" element={

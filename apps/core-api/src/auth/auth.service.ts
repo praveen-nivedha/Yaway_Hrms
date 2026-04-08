@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterUserDto } from './dto/register-user.dto';
+import { EmployeeStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { JwtPayload } from './strategies/jwt.strategy';
 
@@ -20,9 +21,21 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string) {
-    const user = await this.prisma.user.findFirst({ where: { email } });
+    const user = await this.prisma.user.findFirst({
+      where: { email },
+      include: {
+        employee: {
+          select: {
+            status: true,
+          },
+        },
+      },
+    });
     if (!user || !user.isActive)
       throw new UnauthorizedException('Invalid credentials');
+    if (user.employee && this.isOffboardedEmployeeStatus(user.employee.status)) {
+      throw new UnauthorizedException('Your employee account is inactive');
+    }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new UnauthorizedException('Invalid credentials');
@@ -54,8 +67,19 @@ export class AuthService {
       });
       const user = await this.prisma.user.findUnique({
         where: { id: payload.sub },
+        include: {
+          employee: {
+            select: {
+              status: true,
+            },
+          },
+        },
       });
-      if (!user || user.refreshToken !== refreshToken) {
+      if (
+        !user ||
+        user.refreshToken !== refreshToken ||
+        (user.employee && this.isOffboardedEmployeeStatus(user.employee.status))
+      ) {
         throw new UnauthorizedException('Invalid refresh token');
       }
       const tokens = await this.generateTokens(
@@ -152,5 +176,12 @@ export class AuthService {
       where: { id: userId },
       data: { refreshToken: token },
     });
+  }
+
+  private isOffboardedEmployeeStatus(status: EmployeeStatus) {
+    return (
+      status === EmployeeStatus.RESIGNED ||
+      status === EmployeeStatus.TERMINATED
+    );
   }
 }

@@ -1,13 +1,34 @@
+import { useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { useCreateEmployeeMutation } from './employeesApi';
+import { api } from '@/app/api';
+import { useOnboardEmployeeMutation } from './employeesApi';
 import { useGetDepartmentsQuery } from '@/features/departments/departmentsApi';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+
+const attendanceSetupApi = api.injectEndpoints({
+  endpoints: (builder) => ({
+    getNetworksForWizard: builder.query<any[], void>({
+      query: () => '/attendance/networks',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Attendance'],
+    }),
+    getLocationsForWizard: builder.query<any[], void>({
+      query: () => '/attendance/locations',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Attendance'],
+    }),
+  }),
+  overrideExisting: false,
+});
+
+const { useGetNetworksForWizardQuery, useGetLocationsForWizardQuery } =
+  attendanceSetupApi;
 
 const schema = z.object({
   firstName: z.string().min(1, 'First name required'),
@@ -17,6 +38,7 @@ const schema = z.object({
   employeeCode: z.string().min(1, 'Employee code required'),
   departmentId: z.string().min(1, 'Department required'),
   joiningDate: z.string().min(1, 'Joining date required'),
+  employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN']),
   attendanceMode: z.enum(['IP_WHITELIST', 'GEO_FENCE', 'KIOSK']),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   panNumber: z.string().optional(),
@@ -29,75 +51,393 @@ const schema = z.object({
 });
 
 type EmployeeForm = z.infer<typeof schema>;
+type WizardStep = 0 | 1 | 2;
+
+const STEP_LABELS = ['Employee Details', 'Attendance Setup', 'Review & Create'];
 
 export default function AddEmployeePage() {
   const navigate = useNavigate();
-  const [createEmployee, { isLoading }] = useCreateEmployeeMutation();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [step, setStep] = useState<WizardStep>(0);
+  const [facePreview, setFacePreview] = useState<string | null>(null);
+  const [faceFileName, setFaceFileName] = useState('');
+  const [onboardEmployee, { isLoading }] = useOnboardEmployeeMutation();
   const { data: departments } = useGetDepartmentsQuery();
+  const { data: networks } = useGetNetworksForWizardQuery();
+  const { data: locations } = useGetLocationsForWizardQuery();
 
-  const { register, handleSubmit, formState: { errors } } = useForm<EmployeeForm>({
+  const {
+    register,
+    handleSubmit,
+    watch,
+    trigger,
+    getValues,
+    formState: { errors },
+  } = useForm<EmployeeForm>({
     resolver: zodResolver(schema),
-    defaultValues: { attendanceMode: 'IP_WHITELIST' },
+    defaultValues: {
+      attendanceMode: 'IP_WHITELIST',
+      employmentType: 'FULL_TIME',
+    },
   });
 
-  const onSubmit = async (data: EmployeeForm) => {
-    try {
-      // Strip empty strings so optional fields don't fail API validation
-      const payload = Object.fromEntries(
-        Object.entries(data).filter(([, v]) => v !== '' && v !== undefined)
-      );
-      await createEmployee(payload).unwrap();
-      toast.success('Employee created successfully');
-      navigate('/employees');
-    } catch (err: any) {
-      const msg = err?.data?.message;
-      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to create employee'));
+  const attendanceMode = watch('attendanceMode');
+  const reviewValues = watch();
+
+  const selectedDepartmentName = useMemo(
+    () => departments?.find((department) => department.id === reviewValues.departmentId)?.name ?? '-',
+    [departments, reviewValues.departmentId],
+  );
+
+  const nextStep = async () => {
+    if (step === 0) {
+      const valid = await trigger([
+        'firstName',
+        'lastName',
+        'email',
+        'phone',
+        'employeeCode',
+        'departmentId',
+        'joiningDate',
+        'employmentType',
+        'password',
+        'panNumber',
+        'aadharNumber',
+        'pfNumber',
+        'esiNumber',
+        'bankAccountNo',
+        'bankIfsc',
+        'bankName',
+      ]);
+      if (!valid) return;
+    }
+
+    if (step === 1) {
+      const valid = await trigger(['attendanceMode']);
+      if (!valid) return;
+      if (attendanceMode === 'KIOSK' && !facePreview) {
+        toast.error('Face registration is required before an employee can be onboarded with kiosk attendance.');
+        return;
+      }
+    }
+
+    setStep((current) => Math.min(2, current + 1) as WizardStep);
+  };
+
+  const previousStep = () => {
+    setStep((current) => Math.max(0, current - 1) as WizardStep);
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Select an image file for face registration.');
+      event.target.value = '';
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setFacePreview(reader.result as string);
+      setFaceFileName(file.name);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearFace = () => {
+    setFacePreview(null);
+    setFaceFileName('');
+    if (fileRef.current) {
+      fileRef.current.value = '';
     }
   };
 
+  const onSubmit = async (data: EmployeeForm) => {
+    try {
+      const payload = Object.fromEntries(
+        Object.entries(data).filter(([, value]) => value !== '' && value !== undefined),
+      ) as Record<string, unknown>;
+
+      if (attendanceMode === 'KIOSK' && facePreview) {
+        payload.faceImageBase64 = facePreview;
+      }
+
+      const employee = await onboardEmployee(payload).unwrap();
+      toast.success(
+        attendanceMode === 'KIOSK'
+          ? 'Employee created and kiosk face registration completed'
+          : 'Employee created successfully',
+      );
+      navigate(`/employees/${employee.id}`);
+    } catch (err: any) {
+      const message = err?.data?.message;
+      toast.error(Array.isArray(message) ? message[0] : message ?? 'Failed to onboard employee');
+    }
+  };
+
+  const renderStepIndicator = () => (
+    <div className="mb-8 grid gap-3 md:grid-cols-3">
+      {STEP_LABELS.map((label, index) => {
+        const stepIndex = index as WizardStep;
+        const active = step === stepIndex;
+        const complete = step > stepIndex;
+
+        return (
+          <div
+            key={label}
+            className={`rounded-xl border px-4 py-3 ${
+              active
+                ? 'border-[#1E3A5F] bg-[#1E3A5F]/5'
+                : complete
+                  ? 'border-green-200 bg-green-50'
+                  : 'border-gray-200 bg-gray-50'
+            }`}
+          >
+            <div className="text-xs font-medium uppercase tracking-[0.16em] text-gray-500">
+              Step {index + 1}
+            </div>
+            <div className="mt-1 text-sm font-semibold text-gray-900">{label}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const renderEmployeeDetailsStep = () => (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900">Employee Details</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Capture identity, department, joining date, and statutory information first.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Input label="First Name" {...register('firstName')} error={errors.firstName?.message} />
+        <Input label="Last Name" {...register('lastName')} error={errors.lastName?.message} />
+        <Input label="Email" type="email" {...register('email')} error={errors.email?.message} />
+        <Input label="Phone" {...register('phone')} />
+        <Input label="Employee Code" {...register('employeeCode')} error={errors.employeeCode?.message} />
+        <Input label="Password" type="password" {...register('password')} error={errors.password?.message} />
+        <Select label="Department" {...register('departmentId')} error={errors.departmentId?.message}>
+          <option value="">Select department...</option>
+          {departments?.map((department) => (
+            <option key={department.id} value={department.id}>
+              {department.name}
+            </option>
+          ))}
+        </Select>
+        <Input label="Joining Date" type="date" {...register('joiningDate')} error={errors.joiningDate?.message} />
+        <Select label="Employment Type" {...register('employmentType')}>
+          <option value="FULL_TIME">Full Time</option>
+          <option value="PART_TIME">Part Time</option>
+          <option value="CONTRACT">Contract</option>
+          <option value="INTERN">Intern</option>
+        </Select>
+      </div>
+
+      <div className="border-t border-gray-100 pt-5">
+        <h3 className="text-sm font-medium text-gray-700">Compliance & Banking</h3>
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Input label="PAN Number" {...register('panNumber')} />
+          <Input label="Aadhaar Number" {...register('aadharNumber')} />
+          <Input label="PF Number" {...register('pfNumber')} />
+          <Input label="ESI Number" {...register('esiNumber')} />
+          <Input label="Bank Name" {...register('bankName')} />
+          <Input label="Account Number" {...register('bankAccountNo')} />
+          <Input label="IFSC Code" {...register('bankIfsc')} />
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderAttendanceStep = () => (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold text-gray-900">Attendance Setup</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Choose how the employee should mark attendance and complete the mode-specific setup.
+        </p>
+      </div>
+
+      <div className="max-w-sm">
+        <Select label="Attendance Mode" {...register('attendanceMode')}>
+          <option value="IP_WHITELIST">IP Whitelist</option>
+          <option value="GEO_FENCE">Geo Fence</option>
+          <option value="KIOSK">Kiosk</option>
+        </Select>
+      </div>
+
+      {attendanceMode === 'IP_WHITELIST' && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-5">
+          <h3 className="text-sm font-semibold text-blue-900">IP Whitelist Setup</h3>
+          <p className="mt-2 text-sm text-blue-800">
+            The employee will use personal self-service attendance from an approved office network.
+          </p>
+          <p className="mt-3 text-sm text-blue-800">
+            Configured office networks: <strong>{networks?.length ?? 0}</strong>
+          </p>
+          <p className="mt-2 text-xs text-blue-700">
+            No face registration is required for this mode during onboarding.
+          </p>
+        </div>
+      )}
+
+      {attendanceMode === 'GEO_FENCE' && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+          <h3 className="text-sm font-semibold text-emerald-900">Geo-Fence Setup</h3>
+          <p className="mt-2 text-sm text-emerald-800">
+            The employee will use personal self-service attendance from inside an approved office radius.
+          </p>
+          <p className="mt-3 text-sm text-emerald-800">
+            Configured office locations: <strong>{locations?.length ?? 0}</strong>
+          </p>
+          <p className="mt-2 text-xs text-emerald-700">
+            No face registration is required for this mode during onboarding.
+          </p>
+        </div>
+      )}
+
+      {attendanceMode === 'KIOSK' && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <h3 className="text-sm font-semibold text-amber-900">Kiosk Setup</h3>
+          <p className="mt-2 text-sm text-amber-800">
+            Kiosk attendance requires a registered face during onboarding. The employee will later use a shared approved kiosk for both check-in and check-out.
+          </p>
+
+          <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-start">
+            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border border-amber-200 bg-white">
+              {facePreview ? (
+                <img src={facePreview} alt="Face preview" className="h-full w-full object-cover" />
+              ) : (
+                <span className="px-3 text-center text-xs text-amber-700">No face registered yet</span>
+              )}
+            </div>
+            <div className="flex-1 space-y-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+              <div className="flex flex-wrap gap-3">
+                <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
+                  {facePreview ? 'Replace Face Image' : 'Upload Face Image'}
+                </Button>
+                {facePreview && (
+                  <Button type="button" variant="ghost" onClick={clearFace}>
+                    Clear
+                  </Button>
+                )}
+              </div>
+              <p className="text-sm text-amber-800">
+                {faceFileName || 'Upload a clear front-facing image. This will be used immediately to complete kiosk onboarding.'}
+              </p>
+              <p className="text-xs text-amber-700">
+                HR should use a clear, front-facing image with good lighting. The wizard will not allow kiosk onboarding without this step.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderReviewStep = () => {
+    const values = getValues();
+
+    return (
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Review & Create</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Confirm the onboarding setup before the employee record is created.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-5">
+            <h3 className="text-sm font-semibold text-gray-900">Employee Summary</h3>
+            <dl className="mt-3 space-y-2 text-sm text-gray-700">
+              <div className="flex justify-between gap-4"><dt>Name</dt><dd>{values.firstName} {values.lastName}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Employee Code</dt><dd>{values.employeeCode}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Email</dt><dd>{values.email || '-'}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Department</dt><dd>{selectedDepartmentName}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Joining Date</dt><dd>{values.joiningDate}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Employment Type</dt><dd>{values.employmentType.replace(/_/g, ' ')}</dd></div>
+            </dl>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-5">
+            <h3 className="text-sm font-semibold text-gray-900">Attendance Summary</h3>
+            <dl className="mt-3 space-y-2 text-sm text-gray-700">
+              <div className="flex justify-between gap-4"><dt>Mode</dt><dd>{values.attendanceMode.replace(/_/g, ' ')}</dd></div>
+              {values.attendanceMode === 'IP_WHITELIST' && (
+                <div className="flex justify-between gap-4"><dt>Approved Networks</dt><dd>{networks?.length ?? 0}</dd></div>
+              )}
+              {values.attendanceMode === 'GEO_FENCE' && (
+                <div className="flex justify-between gap-4"><dt>Approved Locations</dt><dd>{locations?.length ?? 0}</dd></div>
+              )}
+              {values.attendanceMode === 'KIOSK' && (
+                <>
+                  <div className="flex justify-between gap-4"><dt>Face Registration</dt><dd>{facePreview ? 'Ready' : 'Missing'}</dd></div>
+                  <div className="flex justify-between gap-4"><dt>Shared Kiosk Rule</dt><dd>Mandatory face for every action</dd></div>
+                </>
+              )}
+            </dl>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-gray-600">
+          The wizard will create the employee, provision the linked user account, and for kiosk attendance it will register the face and finish onboarding in <strong>KIOSK</strong> mode in one flow.
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-xl font-semibold text-gray-900 mb-6">Add Employee</h1>
-      <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-lg border border-gray-200 p-6 space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <Input label="First Name" {...register('firstName')} error={errors.firstName?.message} />
-          <Input label="Last Name" {...register('lastName')} error={errors.lastName?.message} />
-          <Input label="Email" type="email" {...register('email')} error={errors.email?.message} />
-          <Input label="Employee Code" {...register('employeeCode')} error={errors.employeeCode?.message} />
-          <Input label="Phone" {...register('phone')} />
-          <Input label="Password" type="password" {...register('password')} error={errors.password?.message} />
-          <div>
-            <Select label="Department" {...register('departmentId')} error={errors.departmentId?.message}>
-              <option value="">Select department...</option>
-              {departments?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </Select>
-          </div>
-          <Input label="Joining Date" type="date" {...register('joiningDate')} error={errors.joiningDate?.message} />
-          <div>
-            <Select label="Attendance Mode" {...register('attendanceMode')}>
-              <option value="IP_WHITELIST">IP Whitelist</option>
-              <option value="GEO_FENCE">Geo Fence</option>
-              <option value="KIOSK">Kiosk</option>
-            </Select>
-          </div>
+    <div className="max-w-5xl">
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-900">Add Employee</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Enterprise onboarding wizard for identity, attendance setup, and final review.
+          </p>
         </div>
+      </div>
 
-        <div className="border-t border-gray-100 pt-4">
-          <h3 className="text-sm font-medium text-gray-700 mb-3">Statutory Details</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <Input label="PAN Number" {...register('panNumber')} />
-            <Input label="Aadhar Number" {...register('aadharNumber')} />
-            <Input label="PF Number" {...register('pfNumber')} />
-            <Input label="ESI Number" {...register('esiNumber')} />
-            <Input label="Bank Name" {...register('bankName')} />
-            <Input label="Account Number" {...register('bankAccountNo')} />
-            <Input label="IFSC Code" {...register('bankIfsc')} />
+      {renderStepIndicator()}
+
+      <form onSubmit={handleSubmit(onSubmit)} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        {step === 0 && renderEmployeeDetailsStep()}
+        {step === 1 && renderAttendanceStep()}
+        {step === 2 && renderReviewStep()}
+
+        <div className="mt-8 flex flex-wrap justify-between gap-3 border-t border-gray-100 pt-5">
+          <div className="flex gap-3">
+            <Button type="button" variant="secondary" onClick={() => navigate('/employees')}>
+              Cancel
+            </Button>
+            {step > 0 && (
+              <Button type="button" variant="secondary" onClick={previousStep}>
+                Back
+              </Button>
+            )}
           </div>
-        </div>
 
-        <div className="flex gap-3 pt-2">
-          <Button type="submit" disabled={isLoading}>{isLoading ? 'Creating...' : 'Create Employee'}</Button>
-          <Button type="button" variant="secondary" onClick={() => navigate('/employees')}>Cancel</Button>
+          <div className="flex gap-3">
+            {step < 2 ? (
+              <Button type="button" onClick={() => void nextStep()}>
+                Continue
+              </Button>
+            ) : (
+              <Button type="submit" disabled={isLoading || (attendanceMode === 'KIOSK' && !facePreview)}>
+                {isLoading ? 'Creating...' : 'Create Employee'}
+              </Button>
+            )}
+          </div>
         </div>
       </form>
     </div>

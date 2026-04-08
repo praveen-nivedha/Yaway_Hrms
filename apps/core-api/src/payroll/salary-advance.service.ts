@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSalaryAdvanceDto } from './dto/create-salary-advance.dto';
-import { AdvanceStatus } from '@prisma/client';
+import { AdvanceStatus, EmployeeStatus } from '@prisma/client';
 
 @Injectable()
 export class SalaryAdvanceService {
@@ -20,6 +20,14 @@ export class SalaryAdvanceService {
       where: { organizationId, user: { id: userId } },
     });
     if (!employee) throw new BadRequestException('No employee profile found');
+    if (
+      employee.status === EmployeeStatus.RESIGNED ||
+      employee.status === EmployeeStatus.TERMINATED
+    ) {
+      throw new BadRequestException(
+        'Offboarded employees cannot request salary advances. Contact HR.',
+      );
+    }
 
     return this.prisma.salaryAdvance.create({
       data: {

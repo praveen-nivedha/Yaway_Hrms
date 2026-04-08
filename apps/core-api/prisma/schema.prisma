@@ -29,6 +29,18 @@ enum EmployeeStatus {
   TERMINATED
 }
 
+enum SeparationType {
+  RESIGNED
+  TERMINATED
+}
+
+enum SettlementStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  WAIVED
+}
+
 enum AttendanceMode {
   IP_WHITELIST
   GEO_FENCE
@@ -149,6 +161,7 @@ model Organization {
   officeNetworks           OfficeNetwork[]
   officeLocations          OfficeLocation[]
   kioskDevices             KioskDevice[]
+  kioskSessions            KioskSession[]
   leaveTypes               LeaveType[]
   leaveRequests            LeaveRequest[]
   leaveBalances            LeaveBalance[]
@@ -169,6 +182,7 @@ model Organization {
   inAppNotifications    InAppNotification[]
   attendanceCorrections AttendanceCorrection[]
   auditLogs             AuditLog[]
+  employeeSeparations   EmployeeSeparation[]
 }
 
 model User {
@@ -185,6 +199,8 @@ model User {
 
   organization Organization @relation(fields: [organizationId], references: [id])
   employee     Employee?    @relation(fields: [employeeId], references: [id])
+  initiatedSeparations EmployeeSeparation[] @relation("UserInitiatedSeparations")
+  reinstatedSeparations EmployeeSeparation[] @relation("UserReinstatedSeparations")
 
   @@unique([email, organizationId])
 }
@@ -254,10 +270,46 @@ model Employee {
   attendanceCorrections AttendanceCorrection[]
   worklogEntries        WorklogEntry[]
   notificationLogs      NotificationLog[]
+  separations           EmployeeSeparation[]      @relation("EmployeeSeparations")
+  reassignedSeparations EmployeeSeparation[]      @relation("EmployeeSeparationReassignment")
 
   @@unique([organizationId, employeeCode])
   @@index([organizationId, departmentId])
   @@index([organizationId, status])
+}
+
+model EmployeeSeparation {
+  id                         String           @id @default(uuid())
+  organizationId             String
+  employeeId                 String
+  type                       SeparationType
+  effectiveDate              DateTime         @db.Date
+  lastWorkingDate            DateTime?        @db.Date
+  reason                     String
+  clearanceNotes             String?
+  settlementStatus           SettlementStatus @default(PENDING)
+  settlementNotes            String?
+  accessRevoked              Boolean          @default(true)
+  assetsReturned             Boolean          @default(false)
+  knowledgeTransferNotes     String?
+  reassignReportsToEmployeeId String?
+  initiatedByUserId          String
+  reinstatedByUserId         String?
+  completedAt                DateTime?
+  reinstatedAt               DateTime?
+  reinstatementReason        String?
+  createdAt                  DateTime         @default(now())
+  updatedAt                  DateTime         @updatedAt
+
+  organization        Organization @relation(fields: [organizationId], references: [id])
+  employee            Employee     @relation("EmployeeSeparations", fields: [employeeId], references: [id])
+  reassignReportsTo   Employee?    @relation("EmployeeSeparationReassignment", fields: [reassignReportsToEmployeeId], references: [id])
+  initiatedByUser     User         @relation("UserInitiatedSeparations", fields: [initiatedByUserId], references: [id])
+  reinstatedByUser    User?        @relation("UserReinstatedSeparations", fields: [reinstatedByUserId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([employeeId, createdAt])
+  @@index([reassignReportsToEmployeeId])
 }
 
 // ─── Shifts ──────────────────────────────────────────────
@@ -370,8 +422,37 @@ model KioskDevice {
   deviceToken    String       @unique
   isActive       Boolean      @default(true)
   registeredAt   DateTime     @default(now())
+  boundDeviceId  String?
+  lastSeenAt     DateTime?
+  lastIp         String?
+  lastUserAgent  String?
 
   organization   Organization @relation(fields: [organizationId], references: [id])
+  sessions       KioskSession[]
+}
+
+model KioskSession {
+  id                String      @id @default(uuid())
+  organizationId    String
+  kioskDeviceId     String
+  clientDeviceId    String
+  clientLabel       String?
+  sessionSecretHash String
+  lastSeenAt        DateTime?
+  lastIp            String?
+  lastUserAgent     String?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  kioskDevice   KioskDevice  @relation(fields: [kioskDeviceId], references: [id])
+
+  @@index([organizationId, clientDeviceId])
+  @@index([kioskDeviceId, createdAt])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 // ─── Leave ───────────────────────────────────────────────

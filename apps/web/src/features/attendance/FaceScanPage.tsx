@@ -11,7 +11,6 @@ import {
 } from './attendanceApi';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
 import Table from '@/components/ui/Table';
 import CheckInTimer from './CheckInTimer';
@@ -19,7 +18,6 @@ import CheckInTimer from './CheckInTimer';
 type AttendancePayload = {
   lat?: number;
   lng?: number;
-  deviceToken?: string;
 };
 
 function getCurrentPosition(): Promise<{ lat: number; lng: number }> {
@@ -45,7 +43,6 @@ export default function FaceScanPage() {
   const { user } = useAuth();
   const employeeId = user?.employeeId ?? '';
   const [month] = useState(format(new Date(), 'yyyy-MM'));
-  const [kioskToken, setKioskToken] = useState('');
   const [acquiringGps, setAcquiringGps] = useState(false);
   const [checkIn, { isLoading: checkingIn }] = useCheckInMutation();
   const [checkOut, { isLoading: checkingOut }] = useCheckOutMutation();
@@ -117,18 +114,14 @@ export default function FaceScanPage() {
       }
     }
 
-    if (attendanceMode === 'KIOSK') {
-      const trimmedToken = kioskToken.trim();
-      if (!trimmedToken) {
-        throw new Error('Enter the kiosk device token before checking in');
-      }
-      return { deviceToken: trimmedToken };
-    }
-
     return {};
   };
 
   const handleCheckIn = async () => {
+    if (attendanceMode === 'KIOSK') {
+      toast.error('Use an approved kiosk device for kiosk attendance');
+      return;
+    }
     try {
       const payload = await resolveCheckInPayload();
       await checkIn(payload).unwrap();
@@ -142,6 +135,10 @@ export default function FaceScanPage() {
   };
 
   const handleCheckOut = async () => {
+    if (attendanceMode === 'KIOSK') {
+      toast.error('Use an approved kiosk device for kiosk attendance');
+      return;
+    }
     try {
       await checkOut().unwrap();
       toast.success('Checked out successfully');
@@ -172,7 +169,7 @@ export default function FaceScanPage() {
               {attendanceMode === 'GEO_FENCE' &&
                 'Check-in uses your live browser location and must be inside a configured office radius.'}
               {attendanceMode === 'KIOSK' &&
-                'Check-in requires the device token from a registered kiosk.'}
+                'Attendance is managed from an approved shared kiosk with live face verification.'}
             </p>
           </div>
           <Badge label={attendanceMode} variant="blue" />
@@ -186,15 +183,13 @@ export default function FaceScanPage() {
           )}
 
           {attendanceMode === 'KIOSK' && !isCheckedIn && (
-            <div className="mx-auto mt-5 max-w-sm">
-              <Input
-                label="Kiosk Device Token"
-                type="password"
-                value={kioskToken}
-                onChange={(event) => setKioskToken(event.target.value)}
-                placeholder="Enter the kiosk token"
-                autoComplete="off"
-              />
+            <div className="mx-auto mt-5 max-w-xl rounded-lg border border-amber-200 bg-amber-50 p-4 text-left">
+              <p className="text-sm font-medium text-amber-900">Kiosk Attendance Required</p>
+              <p className="mt-2 text-sm text-amber-800">
+                Personal self-service attendance is disabled for kiosk-mode employees.
+                Use an approved shared kiosk device for both check-in and check-out.
+                If your face is not registered or verification fails, contact HR.
+              </p>
             </div>
           )}
 
@@ -204,11 +199,18 @@ export default function FaceScanPage() {
 
           <div className="mt-5 flex justify-center gap-4">
             {!isCheckedIn ? (
-              <Button onClick={handleCheckIn} disabled={checkingIn || acquiringGps}>
+              <Button
+                onClick={handleCheckIn}
+                disabled={checkingIn || acquiringGps || attendanceMode === 'KIOSK'}
+              >
                 {acquiringGps ? 'Getting location...' : checkingIn ? 'Checking in...' : 'Check In'}
               </Button>
             ) : (
-              <Button variant="danger" onClick={handleCheckOut} disabled={checkingOut}>
+              <Button
+                variant="danger"
+                onClick={handleCheckOut}
+                disabled={checkingOut || attendanceMode === 'KIOSK'}
+              >
                 {checkingOut ? 'Checking out...' : 'Check Out'}
               </Button>
             )}

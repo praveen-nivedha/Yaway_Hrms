@@ -11,7 +11,7 @@ import { RejectLeaveDto } from './dto/reject-leave.dto';
 import { CreateHolidayDto } from './dto/create-holiday.dto';
 import { SetWorkweekPolicyDto } from './dto/create-workweek-policy.dto';
 import { EncashLeaveDto } from './dto/encash-leave.dto';
-import { AttendanceStatus, LeaveStatus, Prisma } from '@prisma/client';
+import { AttendanceStatus, EmployeeStatus, LeaveStatus, Prisma } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
@@ -122,6 +122,7 @@ export class LeaveService {
       where: { organizationId, user: { id: userId } },
     });
     if (!employee) throw new BadRequestException('No employee profile found');
+    this.assertEmployeeLeaveEligibility(employee.status);
 
     const leaveType = await this.prisma.leaveType.findFirst({
       where: { id: dto.leaveTypeId, organizationId },
@@ -476,6 +477,7 @@ export class LeaveService {
       where: { organizationId, user: { id: userId } },
     });
     if (!employee) throw new BadRequestException('No employee profile found');
+    this.assertEmployeeLeaveEligibility(employee.status);
 
     const leaveType = await this.prisma.leaveType.findFirst({
       where: { id: dto.leaveTypeId, organizationId },
@@ -524,6 +526,17 @@ export class LeaveService {
       amountRupees: encashmentAmountPaise / 100,
       leaveType: leaveType.code,
     };
+  }
+
+  private assertEmployeeLeaveEligibility(status: EmployeeStatus) {
+    if (
+      status === EmployeeStatus.RESIGNED ||
+      status === EmployeeStatus.TERMINATED
+    ) {
+      throw new BadRequestException(
+        'Offboarded employees cannot submit or encash leave. Contact HR.',
+      );
+    }
   }
 
   private async createOnLeaveAttendanceRecords(

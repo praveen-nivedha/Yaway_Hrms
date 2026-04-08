@@ -11,12 +11,16 @@ import {
 } from '@nestjs/common';
 import { EmployeesService } from './employees.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
+import { OffboardEmployeeDto } from './dto/offboard-employee.dto';
+import { OnboardEmployeeDto } from './dto/onboard-employee.dto';
+import { ReinstateEmployeeDto } from './dto/reinstate-employee.dto';
 import { SetEmployeeRoleDto } from './dto/set-employee-role.dto';
+import { UpdateEmployeeStatusDto } from './dto/update-employee-status.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '@prisma/client';
+import { EmployeeStatus, Role, SeparationType, SettlementStatus } from '@prisma/client';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -28,14 +32,33 @@ export class EmployeesController {
   findAll(
     @Req() req: AuthenticatedRequest,
     @Query('departmentId') departmentId?: string,
+    @Query('status') status?: EmployeeStatus,
   ) {
-    return this.employeesService.findAll(req.user.organizationId, departmentId);
+    return this.employeesService.findAll(
+      req.user.organizationId,
+      departmentId,
+      status,
+    );
   }
 
   @Get('tree')
   @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD)
   getOrgTree(@Req() req: AuthenticatedRequest) {
     return this.employeesService.getOrgTree(req.user.organizationId);
+  }
+
+  @Get('offboarding/records')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
+  getSeparationRecords(
+    @Req() req: AuthenticatedRequest,
+    @Query('type') type?: SeparationType,
+    @Query('settlementStatus') settlementStatus?: SettlementStatus,
+  ) {
+    return this.employeesService.listSeparations(
+      req.user.organizationId,
+      type,
+      settlementStatus,
+    );
   }
 
   @Get(':id/reports')
@@ -45,6 +68,18 @@ export class EmployeesController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.employeesService.getDirectReports(id, req.user.organizationId);
+  }
+
+  @Get(':id/offboarding')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
+  getOffboarding(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.employeesService.getOffboardingContext(
+      id,
+      req.user.organizationId,
+    );
   }
 
   @Get(':id')
@@ -58,6 +93,15 @@ export class EmployeesController {
     return this.employeesService.create(req.user.organizationId, dto);
   }
 
+  @Post('onboard')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
+  onboard(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: OnboardEmployeeDto,
+  ) {
+    return this.employeesService.onboard(req.user.organizationId, dto);
+  }
+
   @Patch(':id')
   @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
   update(
@@ -66,6 +110,50 @@ export class EmployeesController {
     @Body() dto: UpdateEmployeeDto,
   ) {
     return this.employeesService.update(id, req.user.organizationId, dto);
+  }
+
+  @Patch(':id/status')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
+  updateStatus(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: UpdateEmployeeStatusDto,
+  ) {
+    return this.employeesService.updateStatus(
+      id,
+      req.user.organizationId,
+      dto,
+    );
+  }
+
+  @Post(':id/offboarding')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
+  offboard(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: OffboardEmployeeDto,
+  ) {
+    return this.employeesService.offboard(
+      id,
+      req.user.organizationId,
+      req.user.id,
+      dto,
+    );
+  }
+
+  @Post(':id/reinstate')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
+  reinstate(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ReinstateEmployeeDto,
+  ) {
+    return this.employeesService.reinstate(
+      id,
+      req.user.organizationId,
+      req.user.id,
+      dto,
+    );
   }
 
   @Patch(':id/role')

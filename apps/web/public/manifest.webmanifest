@@ -1,0 +1,19 @@
+{
+  "name": "Yaway HRMS Kiosk",
+  "short_name": "Yaway Kiosk",
+  "description": "Shared attendance kiosk for Yaway HRMS",
+  "start_url": "/kiosk",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#1E3A5F",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

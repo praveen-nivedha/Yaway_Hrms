@@ -9,6 +9,12 @@ const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
 const EmployeeListPage = lazy(() => import('@/features/employees/EmployeeListPage'));
 const AddEmployeePage = lazy(() => import('@/features/employees/AddEmployeePage'));
 const EmployeeDetailPage = lazy(() => import('@/features/employees/EmployeeDetailPage'));
+const EmployeeOffboardingPage = lazy(
+  () => import('@/features/employees/EmployeeOffboardingPage'),
+);
+const EmployeeSeparationsPage = lazy(
+  () => import('@/features/employees/EmployeeSeparationsPage'),
+);
 const DepartmentsPage = lazy(() => import('@/features/departments/DepartmentsPage'));
 const AttendanceAdminPage = lazy(() => import('@/features/attendance/AttendanceAdminPage'));
 const AttendanceSettingsPage = lazy(() => import('@/features/attendance/AttendanceSettingsPage'));
@@ -46,12 +52,21 @@ export default function AdminLayout() {
             <Routes>
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="employees" element={<EmployeeListPage />} />
+              <Route path="employees/offboarding" element={<EmployeeSeparationsPage />} />
               <Route path="employees/org-chart" element={<OrgChartPage />} />
               <Route
                 path="employees/new"
                 element={(
                   <RoleRoute roles={['SUPER_ADMIN', 'HR_ADMIN']}>
                     <AddEmployeePage />
+                  </RoleRoute>
+                )}
+              />
+              <Route
+                path="employees/:id/offboarding"
+                element={(
+                  <RoleRoute roles={['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER']}>
+                    <EmployeeOffboardingPage />
                   </RoleRoute>
                 )}
               />

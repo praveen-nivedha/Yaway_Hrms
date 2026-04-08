@@ -6,7 +6,7 @@ import {
   BadRequestException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AttendanceVerificationService } from './attendance-verification.service';
 import { FaceService } from '../face/face.service';
@@ -20,12 +20,32 @@ import { CheckinDto } from './dto/checkin.dto';
 import { AttendanceMode, AttendanceStatus, CorrectionStatus, EmployeeStatus } from '@prisma/client';
 import { CreateCorrectionDto } from './dto/create-correction.dto';
 import { ReviewCorrectionDto } from './dto/review-correction.dto';
+import { KioskAttendanceDto } from './dto/kiosk-attendance.dto';
+
+const KIOSK_SESSION_TTL_DAYS = 30;
+
+type SelfServiceEmployee = {
+  id: string;
+  attendanceMode: AttendanceMode;
+  faceEncoding: string | null;
+  department?: unknown;
+};
+
+type ActiveKioskRecord = {
+  id: string;
+  label: string;
+  organizationId: string;
+  registeredAt: Date;
+  boundDeviceId: string | null;
+  lastSeenAt: Date | null;
+  lastIp: string | null;
+  lastUserAgent: string | null;
+};
 
 @Injectable()
 export class AttendanceService {
   constructor(
     private prisma: PrismaService,
-    private config: ConfigService,
     private verificationService: AttendanceVerificationService,
     private faceService: FaceService,
   ) {}
@@ -129,6 +149,224 @@ export class AttendanceService {
     return this.prisma.kioskDevice.delete({ where: { id } });
   }
 
+  async activateKiosk(
+    deviceToken: string,
+    clientDeviceId: string,
+    clientLabel: string,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const kiosk = await this.requireActiveKiosk(deviceToken);
+    const activeSession = await this.findActiveKioskSession(kiosk.id);
+
+    if (
+      activeSession &&
+      activeSession.clientDeviceId !== clientDeviceId
+    ) {
+      throw new ForbiddenException(
+        'This kiosk is already activated on another device. Ask HR to clear or rotate the kiosk before activating a new device.',
+      );
+    }
+
+    const { sessionId, sessionSecret, expiresAt } =
+      await this.issueKioskSession(
+        kiosk,
+        clientDeviceId,
+        clientLabel,
+        ip,
+        userAgent,
+      );
+
+    return {
+      id: kiosk.id,
+      label: kiosk.label,
+      registeredAt: kiosk.registeredAt,
+      sessionId,
+      sessionSecret,
+      clientDeviceId,
+      expiresAt,
+    };
+  }
+
+  async getKioskSessionStatus(
+    sessionId: string,
+    sessionSecret: string,
+    clientDeviceId: string,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const { kiosk, session } = await this.requireKioskSession(
+      sessionId,
+      sessionSecret,
+      clientDeviceId,
+      ip,
+      userAgent,
+    );
+
+    return {
+      id: kiosk.id,
+      label: kiosk.label,
+      registeredAt: kiosk.registeredAt,
+      sessionId: session.id,
+      clientDeviceId: session.clientDeviceId,
+      expiresAt: session.expiresAt,
+    };
+  }
+
+  async deactivateKioskSession(
+    sessionId: string,
+    sessionSecret: string,
+    clientDeviceId: string,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const prisma = this.prisma as any;
+    const { kiosk, session } = await this.requireKioskSession(
+      sessionId,
+      sessionSecret,
+      clientDeviceId,
+      ip,
+      userAgent,
+    );
+
+    await prisma.$transaction([
+      prisma.kioskSession.update({
+        where: { id: session.id },
+        data: { revokedAt: new Date(), lastSeenAt: new Date(), lastIp: ip ?? null, lastUserAgent: userAgent ?? null },
+      }),
+      prisma.kioskDevice.update({
+        where: { id: kiosk.id },
+        data: {
+          boundDeviceId: null,
+          lastSeenAt: new Date(),
+          lastIp: ip ?? null,
+          lastUserAgent: userAgent ?? null,
+        },
+      }),
+    ]);
+
+    return { success: true };
+  }
+
+  async getKioskEmployee(
+    sessionId: string,
+    sessionSecret: string,
+    clientDeviceId: string,
+    employeeCode: string,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const { kiosk } = await this.requireKioskSession(
+      sessionId,
+      sessionSecret,
+      clientDeviceId,
+      ip,
+      userAgent,
+    );
+    const employee = await this.findEmployeeByCode(
+      kiosk.organizationId,
+      employeeCode,
+    );
+
+    return {
+      id: employee.id,
+      employeeCode: employee.employeeCode,
+      firstName: employee.firstName,
+      lastName: employee.lastName,
+      departmentName: employee.department?.name ?? null,
+      kioskReady: this.isKioskReady(employee),
+      guidance: this.getKioskGuidance(employee),
+    };
+  }
+
+  async submitKioskAttendance(
+    dto: KioskAttendanceDto,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const { kiosk } = await this.requireKioskSession(
+      dto.sessionId,
+      dto.sessionSecret,
+      dto.clientDeviceId,
+      ip,
+      userAgent,
+    );
+    const employee = await this.findEmployeeByCode(
+      kiosk.organizationId,
+      dto.employeeCode,
+    );
+
+    this.assertKioskReady(employee);
+
+    const { confidence } = await this.verifyEmployeeFace(
+      employee.faceEncoding,
+      dto.faceImage,
+      true,
+    );
+
+    const today = this.getAttendanceDate();
+    const currentRecord = await this.prisma.attendanceDay.findUnique({
+      where: {
+        employeeId_date: {
+          employeeId: employee.id,
+          date: today,
+        },
+      },
+    });
+
+    const attendance =
+      dto.action === 'CHECK_IN'
+        ? await this.completeKioskCheckIn(
+            employee.id,
+            kiosk.organizationId,
+            kiosk.id,
+            today,
+            currentRecord,
+            confidence,
+            ip,
+          )
+        : await this.completeKioskCheckOut(employee.id, today, currentRecord);
+
+    await this.prisma.auditLog
+      .create({
+        data: {
+          organizationId: kiosk.organizationId,
+          userId: `kiosk:${kiosk.id}`,
+          action: dto.action,
+          entity: 'AttendanceDay',
+          entityId: attendance.id,
+          changes: {
+            employeeId: employee.id,
+            employeeCode: employee.employeeCode,
+            kioskDeviceId: kiosk.id,
+            faceConfidence: confidence,
+            status: attendance.status,
+          },
+          ip: ip ?? null,
+        },
+      })
+      .catch(() => {});
+
+    return {
+      action: dto.action,
+      message:
+        dto.action === 'CHECK_IN'
+          ? 'Check-in recorded successfully'
+          : 'Check-out recorded successfully',
+      employee: {
+        id: employee.id,
+        employeeCode: employee.employeeCode,
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+      },
+      attendance,
+      kiosk: {
+        id: kiosk.id,
+        label: kiosk.label,
+      },
+    };
+  }
+
   // --- Check-in / Check-out ---
 
   async checkIn(
@@ -137,14 +375,12 @@ export class AttendanceService {
     dto: CheckinDto,
     ip: string,
   ) {
-    const employee = await this.prisma.employee.findFirst({
-      where: { organizationId, user: { id: userId } },
-      include: { department: true },
+    const employee = await this.getSelfServiceEmployee(userId, organizationId, {
+      includeDepartment: true,
     });
-    if (!employee)
-      throw new BadRequestException('No employee profile found for this user');
-
     const mode: AttendanceMode = employee.attendanceMode;
+
+    this.assertSelfServiceAllowed(mode);
 
     const verification = await this.verificationService.verify(
       employee.id,
@@ -164,27 +400,17 @@ export class AttendanceService {
       );
     }
 
-    let faceConfidence: number | null = null;
-    if (dto.faceImage) {
-      if (!employee.faceEncoding) {
-        throw new BadRequestException(
-          'Employee face not registered. Ask HR to register your face first.',
-        );
-      }
-      const { matched, confidence } = await this.faceService.verify(
-        dto.faceImage,
-        employee.faceEncoding,
-      );
-      if (!matched) {
-        throw new UnauthorizedException(
-          `Face verification failed (confidence: ${confidence})`,
-        );
-      }
-      faceConfidence = confidence;
-    }
+    const faceConfidence = dto.faceImage
+      ? (
+          await this.verifyEmployeeFace(
+            employee.faceEncoding,
+            dto.faceImage,
+            false,
+          )
+        ).confidence
+      : null;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = this.getAttendanceDate();
 
     return this.prisma.attendanceDay.upsert({
       where: { employeeId_date: { employeeId: employee.id, date: today } },
@@ -215,26 +441,26 @@ export class AttendanceService {
   }
 
   async checkOut(userId: string, organizationId: string) {
-    const employee = await this.prisma.employee.findFirst({
-      where: { organizationId, user: { id: userId } },
-    });
-    if (!employee)
-      throw new BadRequestException('No employee profile found for this user');
+    const employee = await this.getSelfServiceEmployee(userId, organizationId);
+    this.assertSelfServiceAllowed(employee.attendanceMode);
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = this.getAttendanceDate();
 
     const existing = await this.prisma.attendanceDay.findUnique({
       where: { employeeId_date: { employeeId: employee.id, date: today } },
     });
     if (!existing || !existing.checkIn)
       throw new BadRequestException('No check-in record found for today');
+    if (existing.checkOut) {
+      throw new ConflictException('Attendance is already checked out for today');
+    }
 
     const checkOutTime = new Date();
-    const workedMinutes = Math.floor(
-      (checkOutTime.getTime() - existing.checkIn.getTime()) / 60000,
+    const workedMinutes = this.calculateWorkedMinutes(
+      existing.checkIn,
+      checkOutTime,
     );
-    const overtimeMinutes = Math.max(0, workedMinutes - 540);
+    const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes);
 
     return this.prisma.attendanceDay.update({
       where: { id: existing.id },
@@ -333,6 +559,425 @@ export class AttendanceService {
       where: { organizationId, deviceToken, isActive: true },
     });
     return device !== null;
+  }
+
+  private async findActiveKioskSession(kioskDeviceId: string) {
+    const prisma = this.prisma as any;
+    return prisma.kioskSession.findFirst({
+      where: {
+        kioskDeviceId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  private async issueKioskSession(
+    kiosk: ActiveKioskRecord,
+    clientDeviceId: string,
+    clientLabel: string,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const prisma = this.prisma as any;
+    const sessionSecret = randomBytes(32).toString('hex');
+    const sessionSecretHash = this.hashKioskSecret(sessionSecret);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + KIOSK_SESSION_TTL_DAYS);
+
+    const session = await prisma.$transaction(async (tx: any) => {
+      await tx.kioskSession.updateMany({
+        where: {
+          kioskDeviceId: kiosk.id,
+          revokedAt: null,
+        },
+        data: { revokedAt: new Date() },
+      });
+
+      const createdSession = await tx.kioskSession.create({
+        data: {
+          organizationId: kiosk.organizationId,
+          kioskDeviceId: kiosk.id,
+          clientDeviceId,
+          clientLabel,
+          sessionSecretHash,
+          expiresAt,
+          lastSeenAt: new Date(),
+          lastIp: ip ?? null,
+          lastUserAgent: userAgent ?? null,
+        },
+      });
+
+      await tx.kioskDevice.update({
+        where: { id: kiosk.id },
+        data: {
+          boundDeviceId: clientDeviceId,
+          lastSeenAt: new Date(),
+          lastIp: ip ?? null,
+          lastUserAgent: userAgent ?? null,
+        },
+      });
+
+      return createdSession;
+    });
+
+    return {
+      sessionId: session.id,
+      sessionSecret,
+      expiresAt,
+    };
+  }
+
+  private async requireKioskSession(
+    sessionId: string,
+    sessionSecret: string,
+    clientDeviceId: string,
+    ip?: string,
+    userAgent?: string | null,
+  ) {
+    const prisma = this.prisma as any;
+    const session = await prisma.kioskSession.findUnique({
+      where: { id: sessionId },
+      include: {
+        kioskDevice: {
+          select: {
+            id: true,
+            label: true,
+            organizationId: true,
+            registeredAt: true,
+            isActive: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+      throw new ForbiddenException(
+        'This kiosk session has expired or has been revoked. Reactivate the kiosk device.',
+      );
+    }
+
+    if (session.clientDeviceId !== clientDeviceId) {
+      throw new ForbiddenException(
+        'This kiosk session is bound to a different device. Reactivate the kiosk on this Android device.',
+      );
+    }
+
+    if (!session.kioskDevice.isActive) {
+      throw new ForbiddenException(
+        'This kiosk device is not registered or has been disabled. Contact HR.',
+      );
+    }
+
+    if (!this.kioskSecretsMatch(session.sessionSecretHash, sessionSecret)) {
+      throw new ForbiddenException(
+        'This kiosk session is invalid. Reactivate the kiosk device.',
+      );
+    }
+
+    await prisma.$transaction([
+      prisma.kioskSession.update({
+        where: { id: session.id },
+        data: {
+          lastSeenAt: new Date(),
+          lastIp: ip ?? null,
+          lastUserAgent: userAgent ?? null,
+        },
+      }),
+      prisma.kioskDevice.update({
+        where: { id: session.kioskDevice.id },
+        data: {
+          boundDeviceId: clientDeviceId,
+          lastSeenAt: new Date(),
+          lastIp: ip ?? null,
+          lastUserAgent: userAgent ?? null,
+        },
+      }),
+    ]);
+
+    return {
+      session,
+      kiosk: {
+        id: session.kioskDevice.id,
+        label: session.kioskDevice.label,
+        organizationId: session.kioskDevice.organizationId,
+        registeredAt: session.kioskDevice.registeredAt,
+      },
+    };
+  }
+
+  private async getSelfServiceEmployee(
+    userId: string,
+    organizationId: string,
+    options?: { includeDepartment?: boolean },
+  ): Promise<SelfServiceEmployee> {
+    const employee = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+      include: options?.includeDepartment ? { department: true } : undefined,
+    });
+    if (!employee) {
+      throw new BadRequestException('No employee profile found for this user');
+    }
+    return employee;
+  }
+
+  private assertSelfServiceAllowed(mode: AttendanceMode) {
+    if (mode === AttendanceMode.KIOSK) {
+      throw new ForbiddenException(
+        'Kiosk attendance must be completed from an approved kiosk device with face verification. Contact HR if you need help.',
+      );
+    }
+  }
+
+  private async requireActiveKiosk(deviceToken: string): Promise<ActiveKioskRecord> {
+    const prisma = this.prisma as any;
+    const kiosk = await prisma.kioskDevice.findFirst({
+      where: { deviceToken, isActive: true },
+      select: {
+        id: true,
+        label: true,
+        organizationId: true,
+        registeredAt: true,
+        boundDeviceId: true,
+        lastSeenAt: true,
+        lastIp: true,
+        lastUserAgent: true,
+      },
+    });
+    if (!kiosk) {
+      throw new ForbiddenException(
+        'This kiosk device is not registered or has been disabled. Contact HR.',
+      );
+    }
+    return kiosk;
+  }
+
+  private hashKioskSecret(secret: string) {
+    return createHash('sha256').update(secret).digest('hex');
+  }
+
+  private kioskSecretsMatch(expectedHash: string, providedSecret: string) {
+    const providedHash = this.hashKioskSecret(providedSecret);
+    return timingSafeEqual(
+      Buffer.from(expectedHash, 'utf8'),
+      Buffer.from(providedHash, 'utf8'),
+    );
+  }
+
+  private async findEmployeeByCode(organizationId: string, employeeCode: string) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { organizationId, employeeCode },
+      include: {
+        department: { select: { name: true } },
+        user: { select: { isActive: true } },
+      },
+    });
+    if (!employee) {
+      throw new NotFoundException('Employee code not found');
+    }
+    return employee;
+  }
+
+  private isKioskReady(employee: {
+    status: EmployeeStatus;
+    attendanceMode: AttendanceMode;
+    faceEncoding: string | null;
+    user: { isActive: boolean } | null;
+  }) {
+    return (
+      employee.status === EmployeeStatus.ACTIVE &&
+      employee.attendanceMode === AttendanceMode.KIOSK &&
+      !!employee.faceEncoding &&
+      employee.user?.isActive === true
+    );
+  }
+
+  private getKioskGuidance(employee: {
+    status: EmployeeStatus;
+    attendanceMode: AttendanceMode;
+    faceEncoding: string | null;
+    user: { isActive: boolean } | null;
+  }) {
+    if (employee.status !== EmployeeStatus.ACTIVE) {
+      return 'Employee is not active. Contact HR.';
+    }
+    if (employee.attendanceMode !== AttendanceMode.KIOSK) {
+      return 'Employee is not assigned to kiosk attendance. Contact HR.';
+    }
+    if (employee.user?.isActive !== true) {
+      return 'Employee login is inactive. Contact HR.';
+    }
+    if (!employee.faceEncoding) {
+      return 'Face registration is required for kiosk attendance. Contact HR.';
+    }
+    return 'Ready for kiosk attendance.';
+  }
+
+  private assertKioskReady(employee: {
+    status: EmployeeStatus;
+    attendanceMode: AttendanceMode;
+    faceEncoding: string | null;
+    user: { isActive: boolean } | null;
+  }) {
+    if (employee.status !== EmployeeStatus.ACTIVE) {
+      throw new ForbiddenException('Employee is not active. Contact HR.');
+    }
+    if (employee.attendanceMode !== AttendanceMode.KIOSK) {
+      throw new ForbiddenException(
+        'Employee is not assigned to kiosk attendance. Contact HR.',
+      );
+    }
+    if (employee.user?.isActive !== true) {
+      throw new ForbiddenException('Employee login is inactive. Contact HR.');
+    }
+    if (!employee.faceEncoding) {
+      throw new ForbiddenException(
+        'Face registration is required for kiosk attendance. Contact HR.',
+      );
+    }
+  }
+
+  private async verifyEmployeeFace(
+    faceEncoding: string | null,
+    faceImage: string | undefined,
+    contactHrOnFailure: boolean,
+  ) {
+    if (!faceImage) {
+      throw new BadRequestException(
+        contactHrOnFailure
+          ? 'Face scan is required for kiosk attendance. Contact HR if the kiosk camera is unavailable.'
+          : 'Face image is required for verification.',
+      );
+    }
+
+    if (!faceEncoding) {
+      throw new BadRequestException(
+        'Face registration is required for attendance verification. Contact HR.',
+      );
+    }
+
+    const { matched, confidence } = await this.faceService.verify(
+      faceImage,
+      faceEncoding,
+    );
+    if (!matched) {
+      throw new UnauthorizedException(
+        contactHrOnFailure
+          ? 'Face verification failed. Contact HR for assistance.'
+          : `Face verification failed (confidence: ${confidence})`,
+      );
+    }
+
+    return { confidence };
+  }
+
+  private async completeKioskCheckIn(
+    employeeId: string,
+    organizationId: string,
+    kioskId: string,
+    date: Date,
+    currentRecord: {
+      id: string;
+      checkIn: Date | null;
+      checkOut: Date | null;
+      status: AttendanceStatus;
+    } | null,
+    faceConfidence: number,
+    ip?: string,
+  ) {
+    if (currentRecord?.checkIn && !currentRecord.checkOut) {
+      throw new ConflictException('Employee is already checked in today.');
+    }
+    if (currentRecord?.checkOut) {
+      throw new ConflictException(
+        'Attendance for today is already completed. Contact HR for corrections.',
+      );
+    }
+
+    const checkInTime = new Date();
+    return this.prisma.attendanceDay.upsert({
+      where: { employeeId_date: { employeeId, date } },
+      update: {
+        checkIn: checkInTime,
+        checkOut: null,
+        workedMinutes: 0,
+        overtimeMinutes: 0,
+        status: AttendanceStatus.PRESENT,
+        checkInMode: AttendanceMode.KIOSK,
+        checkInIp: ip ?? null,
+        checkInLat: null,
+        checkInLng: null,
+        checkInDeviceId: kioskId,
+        faceConfidence,
+      },
+      create: {
+        organizationId,
+        employeeId,
+        date,
+        checkIn: checkInTime,
+        status: AttendanceStatus.PRESENT,
+        checkInMode: AttendanceMode.KIOSK,
+        checkInIp: ip ?? null,
+        checkInLat: null,
+        checkInLng: null,
+        checkInDeviceId: kioskId,
+        faceConfidence,
+      },
+    });
+  }
+
+  private async completeKioskCheckOut(
+    employeeId: string,
+    date: Date,
+    currentRecord: {
+      id: string;
+      checkIn: Date | null;
+      checkOut: Date | null;
+    } | null,
+  ) {
+    if (!currentRecord?.checkIn) {
+      throw new BadRequestException(
+        'No kiosk check-in record found for today. Contact HR if this is incorrect.',
+      );
+    }
+    if (currentRecord.checkOut) {
+      throw new ConflictException('Employee is already checked out today.');
+    }
+
+    const checkOutTime = new Date();
+    const workedMinutes = this.calculateWorkedMinutes(
+      currentRecord.checkIn,
+      checkOutTime,
+    );
+    const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes);
+
+    return this.prisma.attendanceDay.update({
+      where: { id: currentRecord.id },
+      data: {
+        checkOut: checkOutTime,
+        workedMinutes,
+        overtimeMinutes,
+        status: AttendanceStatus.PRESENT,
+      },
+    });
+  }
+
+  private getAttendanceDate() {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  }
+
+  private calculateWorkedMinutes(checkIn: Date, checkOut: Date) {
+    return Math.max(
+      0,
+      Math.floor((checkOut.getTime() - checkIn.getTime()) / 60000),
+    );
+  }
+
+  private calculateOvertimeMinutes(workedMinutes: number) {
+    return Math.max(0, workedMinutes - 540);
   }
 
   async submitCorrection(

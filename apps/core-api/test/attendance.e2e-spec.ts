@@ -20,6 +20,11 @@ describe('Attendance (e2e)', () => {
   let networkId: string;
   let locationId: string;
   let kioskId: string;
+  let kioskSession: {
+    sessionId: string;
+    sessionSecret: string;
+    clientDeviceId: string;
+  } | null = null;
 
   const runId = randomUUID().slice(0, 8);
   const departmentCode = `AT${runId}`.toUpperCase();
@@ -99,11 +104,19 @@ describe('Attendance (e2e)', () => {
         departmentId,
         joiningDate: '2025-01-01',
         employmentType: 'FULL_TIME',
-        attendanceMode: 'KIOSK',
+        attendanceMode: 'IP_WHITELIST',
         password: employeePassword,
       })
       .expect(201);
     kioskEmployeeId = kioskEmployeeRes.body.data.id;
+
+    await prisma.employee.update({
+      where: { id: kioskEmployeeId },
+      data: {
+        attendanceMode: 'KIOSK',
+        faceEncoding: 'test-face-encoding',
+      },
+    });
 
     const ipEmployeeLoginRes = await request(app.getHttpServer())
       .post('/api/auth/login')
@@ -130,6 +143,12 @@ describe('Attendance (e2e)', () => {
         employeeId: {
           in: [ipEmployeeId, geoEmployeeId, kioskEmployeeId].filter(Boolean),
         },
+      },
+    });
+    await prisma.kioskSession.deleteMany({
+      where: {
+        organizationId: 'default-org-id',
+        clientDeviceId: kioskSession?.clientDeviceId,
       },
     });
     await prisma.kioskDevice.deleteMany({
@@ -314,23 +333,50 @@ describe('Attendance (e2e)', () => {
     expect(todayRes.body.data.employeeId).toBe(geoEmployeeId);
   });
 
-  it('allows kiosk check-in when the device token is registered', async () => {
-    const checkInRes = await request(app.getHttpServer())
+  it('requires shared kiosk endpoints for kiosk-mode employees', async () => {
+    await request(app.getHttpServer())
       .post('/api/attendance/checkin')
       .set('Authorization', `Bearer ${kioskEmployeeToken}`)
       .send({
         deviceToken: kioskToken,
       })
+      .expect(403);
+
+    const activateRes = await request(app.getHttpServer())
+      .post('/api/attendance/kiosk/activate')
+      .send({
+        deviceToken: kioskToken,
+        clientDeviceId: 'android-kiosk-1',
+        clientLabel: 'Front Desk Tablet',
+      })
       .expect(201);
 
-    expect(checkInRes.body.data.status).toBe('PRESENT');
-    expect(checkInRes.body.data.checkInMode).toBe('KIOSK');
+    expect(activateRes.body.data.label).toContain('Front Desk');
+    expect(activateRes.body.data.sessionId).toBeTruthy();
+    expect(activateRes.body.data.sessionSecret).toBeTruthy();
 
-    const todayRes = await request(app.getHttpServer())
-      .get('/api/attendance/today')
-      .set('Authorization', `Bearer ${kioskEmployeeToken}`)
-      .expect(200);
+    kioskSession = {
+      sessionId: activateRes.body.data.sessionId,
+      sessionSecret: activateRes.body.data.sessionSecret,
+      clientDeviceId: activateRes.body.data.clientDeviceId,
+    };
 
-    expect(todayRes.body.data.employeeId).toBe(kioskEmployeeId);
+    const statusRes = await request(app.getHttpServer())
+      .post('/api/attendance/kiosk/status')
+      .send(kioskSession)
+      .expect(201);
+
+    expect(statusRes.body.data.label).toContain('Front Desk');
+
+    const employeeRes = await request(app.getHttpServer())
+      .post('/api/attendance/kiosk/employee')
+      .send({
+        ...kioskSession,
+        employeeCode: kioskEmployeeCode,
+      })
+      .expect(201);
+
+    expect(employeeRes.body.data.kioskReady).toBe(true);
+    expect(employeeRes.body.data.guidance).toContain('Ready');
   });
 });

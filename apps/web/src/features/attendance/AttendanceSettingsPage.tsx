@@ -171,7 +171,9 @@ function KiosksTab() {
 
   const columns = [
     { key: 'label', header: 'Label' },
-    { key: 'deviceToken', header: 'Device Token' },
+    { key: 'deviceToken', header: 'Activation Code' },
+    { key: 'boundDeviceId', header: 'Bound Device', render: (r: any) => r.boundDeviceId ?? '-' },
+    { key: 'lastSeenAt', header: 'Last Seen', render: (r: any) => r.lastSeenAt ? new Date(r.lastSeenAt).toLocaleString('en-IN') : '-' },
     { key: 'isActive', header: 'Active', render: (r: any) => r.isActive ? 'Yes' : 'No' },
     { key: 'actions', header: '', render: (r: any) => (
       <Button size="sm" variant="danger" onClick={() => deleteKiosk(r.id)}>Remove</Button>
@@ -181,7 +183,13 @@ function KiosksTab() {
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
-        <p className="text-sm text-gray-500">Employees on <strong>KIOSK</strong> mode check in using a registered device token.</p>
+        <p className="text-sm text-gray-500">
+          Employees on <strong>KIOSK</strong> mode must use an approved shared kiosk for
+          both check-in and check-out with live face verification. Open the public
+          kiosk screen at <strong>/kiosk</strong> on the Android device after registering
+          its one-time activation code here. After activation, the kiosk runs on a
+          bound session instead of sending the raw code for each attendance request.
+        </p>
         <Button size="sm" onClick={() => setModal(true)}>+ Register Kiosk</Button>
       </div>
       {isLoading ? <Spinner /> : <Table columns={columns} data={kiosks ?? []} />}
@@ -193,8 +201,8 @@ function KiosksTab() {
         </>}>
         <form className="space-y-3">
           <Input label="Label (e.g. Reception Tablet)" {...form.register('label')} />
-          <Input label="Device Token" {...form.register('deviceToken')} placeholder="unique-device-token" />
-          <p className="text-xs text-gray-400">Generate any unique string as the device token and configure it on the kiosk device.</p>
+          <Input label="Activation Code" {...form.register('deviceToken')} placeholder="unique-kiosk-activation-code" />
+          <p className="text-xs text-gray-400">Generate a long unique activation code, register it once here, then activate the Android kiosk with the same code on the shared <code>/kiosk</code> screen. Daily employee attendance will use the kiosk session, not this code.</p>
         </form>
       </Modal>
     </div>

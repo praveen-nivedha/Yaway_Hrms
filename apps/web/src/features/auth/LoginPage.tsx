@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useDispatch } from 'react-redux';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useLoginMutation } from './authApi';
 import { setAuth } from './authSlice';
@@ -76,6 +76,14 @@ export default function LoginPage() {
             {isLoading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <div className="mt-6 border-t border-gray-100 pt-4 text-center text-sm text-gray-500">
+          Shared Android kiosk?
+          {' '}
+          <Link to="/kiosk" className="font-medium text-[#1E3A5F] hover:underline">
+            Open the kiosk shell
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import { api } from '@/app/api';
@@ -8,6 +8,7 @@ import {
   useGetEmployeeQuery,
   useSetEmployeeRoleMutation,
   useUpdateEmployeeMutation,
+  useUpdateEmployeeStatusMutation,
 } from './employeesApi';
 import { useGetDepartmentsQuery } from '../departments/departmentsApi';
 import type { User } from '@/types';
@@ -39,6 +40,14 @@ const maskAadhaar = (n?: string | null) => n ? `XXXX XXXX ${n.slice(-4)}` : '-';
 const maskAccount = (n?: string | null) => n ? `XXXX${n.slice(-4)}` : '-';
 
 const ROLE_OPTIONS: User['role'][] = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD', 'EMPLOYEE'];
+const STATUS_OPTIONS = ['ACTIVE', 'ON_LEAVE'] as const;
+const statusVariant: Record<UserFacingEmployeeStatus, 'green' | 'yellow' | 'gray' | 'red'> = {
+  ACTIVE: 'green',
+  ON_LEAVE: 'yellow',
+  RESIGNED: 'gray',
+  TERMINATED: 'red',
+};
+type UserFacingEmployeeStatus = 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED';
 
 export default function EmployeeDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -48,13 +57,15 @@ export default function EmployeeDetailPage() {
   const { data: departments } = useGetDepartmentsQuery();
   const [setEmployeeRole, { isLoading: savingRole }] = useSetEmployeeRoleMutation();
   const [updateEmployee, { isLoading: saving }] = useUpdateEmployeeMutation();
+  const [updateEmployeeStatus, { isLoading: savingStatus }] = useUpdateEmployeeStatusMutation();
   const [registerFace, { isLoading: registering }] = useRegisterFaceMutation();
   const [roleDraft, setRoleDraft] = useState<User['role'] | null>(null);
+  const [statusDraft, setStatusDraft] = useState<(typeof STATUS_OPTIONS)[number]>('ACTIVE');
   const [preview, setPreview] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const { register, handleSubmit, reset } = useForm();
+  const { register, handleSubmit, reset, watch } = useForm();
 
   const allowedRoleOptions = role === 'SUPER_ADMIN'
     ? ROLE_OPTIONS
@@ -63,6 +74,14 @@ export default function EmployeeDetailPage() {
   const canRegisterFace = role === 'SUPER_ADMIN' || role === 'HR_ADMIN';
   const currentRole = employee?.user?.role ?? 'EMPLOYEE';
   const selectedRole = roleDraft ?? currentRole;
+  const attendanceModeDraft = watch('attendanceMode');
+  const isOffboarded =
+    employee?.status === 'RESIGNED' || employee?.status === 'TERMINATED';
+
+  useEffect(() => {
+    if (!employee) return;
+    setStatusDraft(employee.status === 'ON_LEAVE' ? 'ON_LEAVE' : 'ACTIVE');
+  }, [employee]);
 
   const openEdit = () => {
     if (!employee) return;
@@ -87,6 +106,11 @@ export default function EmployeeDetailPage() {
   };
 
   const onEditSubmit = async (data: any) => {
+    if (data.attendanceMode === 'KIOSK' && !employee?.faceEncoding) {
+      toast.error('Register the employee face first, then switch attendance mode to kiosk.');
+      return;
+    }
+
     const payload = Object.fromEntries(
       Object.entries(data).filter(([, v]) => v !== '' && v !== undefined),
     );
@@ -142,6 +166,24 @@ export default function EmployeeDetailPage() {
     }
   };
 
+  const handleSaveStatus = async () => {
+    if (!employee) return;
+
+    try {
+      await updateEmployeeStatus({
+        id: employee.id,
+        status: statusDraft,
+      }).unwrap();
+      toast.success('Employee status updated');
+    } catch (error: unknown) {
+      const message =
+        typeof error === 'object' && error !== null && 'data' in error
+          ? (error as { data?: { message?: string | string[] } }).data?.message
+          : undefined;
+      toast.error(Array.isArray(message) ? message[0] : (message ?? 'Failed to update employee status'));
+    }
+  };
+
   if (isLoading) return <Spinner />;
   if (!employee) return <div className="p-4 text-gray-500">Employee not found</div>;
 
@@ -157,10 +199,19 @@ export default function EmployeeDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge label={employee.status} variant={employee.status === 'ACTIVE' ? 'green' : 'gray'} />
+          <Badge label={employee.status} variant={statusVariant[employee.status]} />
           {employee.user?.role && <Badge label={employee.user.role} variant="blue" />}
           {canManageEmployees && (
             <Button size="sm" variant="secondary" onClick={openEdit}>Edit</Button>
+          )}
+          {canManageEmployees && (
+            <Link to={`/employees/${employee.id}/offboarding`}>
+              <Button size="sm">
+                {employee.status === 'RESIGNED' || employee.status === 'TERMINATED'
+                  ? 'Review Offboarding'
+                  : 'Manage Offboarding'}
+              </Button>
+            </Link>
           )}
         </div>
       </div>
@@ -229,6 +280,59 @@ export default function EmployeeDetailPage() {
             )}
           </div>
 
+          {canManageEmployees && (
+            <div className="rounded-lg border border-gray-200 bg-white p-6">
+              <h2 className="text-sm font-semibold text-gray-800">Employment Status</h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Use this panel for operational status only. Resignation and termination are handled in the dedicated offboarding flow.
+              </p>
+
+              <div className="mt-4 space-y-3">
+                <Select
+                  label="Status"
+                  value={statusDraft}
+                  onChange={(event) => setStatusDraft(event.target.value as (typeof STATUS_OPTIONS)[number])}
+                  disabled={isOffboarded}
+                >
+                  {STATUS_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </Select>
+
+                <Button
+                  size="sm"
+                  onClick={handleSaveStatus}
+                  disabled={
+                    savingStatus ||
+                    statusDraft === employee.status ||
+                    isOffboarded
+                  }
+                >
+                  {savingStatus ? 'Saving...' : 'Update Status'}
+                </Button>
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                <div className="font-medium">Offboarding Flow</div>
+                <p className="mt-1 text-xs text-amber-800">
+                  Use the dedicated offboarding screen to mark an employee as resigned or terminated, capture settlement details, revoke access, and reassign direct reports.
+                </p>
+                {isOffboarded && (
+                  <p className="mt-2 text-xs text-amber-800">
+                    This employee is already offboarded. Operational status changes are locked from this panel.
+                  </p>
+                )}
+                <div className="mt-3">
+                  <Link to={`/employees/${employee.id}/offboarding`}>
+                    <Button size="sm">Open Offboarding</Button>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
           {canRegisterFace && (
             <div className="rounded-lg border border-gray-200 bg-white p-6">
               <h2 className="text-sm font-semibold text-gray-800">Face Registration</h2>
@@ -270,7 +374,10 @@ export default function EmployeeDetailPage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditOpen(false)}>Cancel</Button>
-            <Button onClick={handleSubmit(onEditSubmit)} disabled={saving}>
+            <Button
+              onClick={handleSubmit(onEditSubmit)}
+              disabled={saving || ((attendanceModeDraft ?? employee?.attendanceMode) === 'KIOSK' && !employee?.faceEncoding)}
+            >
               {saving ? 'Saving...' : 'Save Changes'}
             </Button>
           </>
@@ -314,6 +421,9 @@ export default function EmployeeDetailPage() {
                 <option value="GEO_FENCE">Geo Fence</option>
                 <option value="KIOSK">Kiosk</option>
               </select>
+              <p className={`mt-1 text-xs ${((attendanceModeDraft ?? employee?.attendanceMode) === 'KIOSK' && !employee?.faceEncoding) ? 'text-amber-600' : 'text-gray-400'}`}>
+                Kiosk attendance can be assigned only after face registration. If face is missing, register it in the panel above first.
+              </p>
             </div>
           </div>
           <div className="border-t border-gray-100 pt-3">

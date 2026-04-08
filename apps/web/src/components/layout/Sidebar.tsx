@@ -14,6 +14,7 @@ interface NavItem {
 const ADMIN_NAV: NavItem[] = [
   { label: 'Dashboard', path: '/dashboard', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'DB' },
   { label: 'Employees', path: '/employees', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'EM' },
+  { label: 'Offboarding', path: '/employees/offboarding', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'OF' },
   { label: 'Org Chart', path: '/employees/org-chart', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'OC' },
   { label: 'Departments', path: '/departments', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'DP' },
   { label: 'Attendance', path: '/attendance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'AT' },

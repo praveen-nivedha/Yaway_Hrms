@@ -29,7 +29,7 @@ const mockPrisma = {
 
 const mockNotifications = { publish: jest.fn() };
 
-describe('LeaveService — Balance Logic', () => {
+describe('LeaveService', () => {
   let service: LeaveService;
 
   beforeEach(() => {
@@ -38,8 +38,7 @@ describe('LeaveService — Balance Logic', () => {
   });
 
   describe('countBusinessDays', () => {
-    it('counts Mon–Fri correctly', () => {
-      // Mon Apr 6 to Fri Apr 10, 2026 = 5 days
+    it('counts Mon-Fri correctly', () => {
       expect(
         service.countBusinessDays(
           new Date('2026-04-06'),
@@ -59,7 +58,7 @@ describe('LeaveService — Balance Logic', () => {
       ).toBe(4);
     });
 
-    it('returns 0 for Sat–Sun', () => {
+    it('returns 0 for Sat-Sun', () => {
       expect(
         service.countBusinessDays(
           new Date('2026-04-04'),
@@ -78,7 +77,9 @@ describe('LeaveService — Balance Logic', () => {
         used: 3,
       });
       mockPrisma.leaveBalance.update.mockResolvedValue({});
+
       await service.deductLeaveBalance('emp-1', 'lt-1', 2026, 3);
+
       expect(mockPrisma.leaveBalance.update).toHaveBeenCalledWith({
         where: { id: 'lb-1' },
         data: { used: 6, remaining: 9 },
@@ -91,9 +92,46 @@ describe('LeaveService — Balance Logic', () => {
         remaining: 2,
         used: 10,
       });
+
       await expect(
         service.deductLeaveBalance('emp-1', 'lt-1', 2026, 5),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('offboarding restrictions', () => {
+    it('rejects leave requests for offboarded employees', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-1',
+        status: 'TERMINATED',
+      });
+
+      await expect(
+        service.submitRequest('user-1', 'org-1', {
+          leaveTypeId: 'lt-1',
+          startDate: '2026-04-10',
+          endDate: '2026-04-10',
+          reason: 'Test leave',
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.leaveType.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('rejects leave encashment for offboarded employees', async () => {
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-1',
+        status: 'RESIGNED',
+      });
+
+      await expect(
+        service.encashLeave('user-1', 'org-1', {
+          leaveTypeId: 'lt-1',
+          days: 2,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(mockPrisma.leaveType.findFirst).not.toHaveBeenCalled();
     });
   });
 });
