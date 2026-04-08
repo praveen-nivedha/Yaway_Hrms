@@ -15,6 +15,15 @@ export const announcementsApi = api.injectEndpoints({
       query: (id) => ({ url: `/announcements/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Announcement'],
     }),
+    markAnnouncementRead: builder.mutation<any, string>({
+      query: (id) => ({ url: `/announcements/${id}/read`, method: 'POST' }),
+      invalidatesTags: ['Announcement'],
+    }),
+    getAnnouncementReadCount: builder.query<{ readCount: number }, string>({
+      query: (id) => `/announcements/${id}/read-count`,
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Announcement'],
+    }),
   }),
 });
 
@@ -22,4 +31,6 @@ export const {
   useGetAnnouncementsQuery,
   useCreateAnnouncementMutation,
   useExpireAnnouncementMutation,
+  useMarkAnnouncementReadMutation,
+  useGetAnnouncementReadCountQuery,
 } = announcementsApi;

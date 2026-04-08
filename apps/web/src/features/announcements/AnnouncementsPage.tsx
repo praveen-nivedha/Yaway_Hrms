@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import {
   useGetAnnouncementsQuery,
   useCreateAnnouncementMutation,
   useExpireAnnouncementMutation,
+  useMarkAnnouncementReadMutation,
 } from './announcementsApi';
 import { useAuth } from '@/hooks/useAuth';
 import Badge from '@/components/ui/Badge';
@@ -20,6 +21,17 @@ export default function AnnouncementsPage() {
   const { data: announcements, isLoading } = useGetAnnouncementsQuery();
   const [createAnnouncement, { isLoading: creating }] = useCreateAnnouncementMutation();
   const [expireAnnouncement] = useExpireAnnouncementMutation();
+  const [markAnnouncementRead] = useMarkAnnouncementReadMutation();
+
+  useEffect(() => {
+    if (!isAdmin && announcements) {
+      announcements.forEach((ann: any) => {
+        if (ann.isRead === false) {
+          markAnnouncementRead(ann.id);
+        }
+      });
+    }
+  }, [announcements, isAdmin, markAnnouncementRead]);
 
   const { register, handleSubmit, reset } = useForm({
     defaultValues: { title: '', body: '', priority: 'MEDIUM', expiresAt: '' },
@@ -66,6 +78,7 @@ export default function AnnouncementsPage() {
                 <div className="flex items-center gap-2 mb-2">
                   <h2 className="font-semibold text-gray-900">{ann.title}</h2>
                   <Badge label={ann.priority ?? 'MEDIUM'} variant={priorityColor[ann.priority ?? 'MEDIUM']} />
+                  {isAdmin && <span className="text-xs text-gray-400 ml-auto">{ann.readCount ?? 0} read</span>}
                 </div>
                 <p className="text-sm text-gray-600">{ann.body}</p>
                 {ann.expiresAt && (
