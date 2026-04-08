@@ -11,6 +11,14 @@ export const payrollApi = api.injectEndpoints({
       query: (body) => ({ url: '/payroll/policies', method: 'POST', body }),
       invalidatesTags: ['Payroll'],
     }),
+    updatePolicy: builder.mutation<any, { id: string; data: any }>({
+      query: ({ id, data }) => ({ url: `/payroll/policies/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: ['Payroll'],
+    }),
+    deletePolicy: builder.mutation<void, string>({
+      query: (id) => ({ url: `/payroll/policies/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Payroll'],
+    }),
     getSalaries: builder.query<any[], void>({
       query: () => '/payroll/salaries',
       transformResponse: (res: any) => res.data,
@@ -70,6 +78,8 @@ export const payrollApi = api.injectEndpoints({
 export const {
   useGetPoliciesQuery,
   useCreatePolicyMutation,
+  useUpdatePolicyMutation,
+  useDeletePolicyMutation,
   useGetSalariesQuery,
   useSetSalaryMutation,
   useGeneratePayrollMutation,

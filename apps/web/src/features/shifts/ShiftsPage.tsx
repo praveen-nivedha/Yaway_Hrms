@@ -4,10 +4,13 @@ import { toast } from 'react-toastify';
 import {
   useGetShiftTypesQuery,
   useCreateShiftTypeMutation,
+  useDeleteShiftTypeMutation,
   useGetAssignmentsQuery,
   useCreateAssignmentMutation,
+  useDeleteAssignmentMutation,
 } from './shiftsApi';
 import { useGetEmployeesQuery } from '@/features/employees/employeesApi';
+import { useAuth } from '@/hooks/useAuth';
 import Table from '@/components/ui/Table';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
@@ -18,6 +21,7 @@ import Spinner from '@/components/ui/Spinner';
 type Tab = 'types' | 'assignments';
 
 export default function ShiftsPage() {
+  const { isHrAdmin, isAdmin } = useAuth();
   const [tab, setTab] = useState<Tab>('types');
   const [createTypeModal, setCreateTypeModal] = useState(false);
   const [createAssignModal, setCreateAssignModal] = useState(false);
@@ -26,7 +30,9 @@ export default function ShiftsPage() {
   const { data: assignments, isLoading: loadingAssignments } = useGetAssignmentsQuery();
   const { data: employees } = useGetEmployeesQuery({});
   const [createShiftType, { isLoading: creatingType }] = useCreateShiftTypeMutation();
+  const [deleteShiftType] = useDeleteShiftTypeMutation();
   const [createAssignment, { isLoading: creatingAssign }] = useCreateAssignmentMutation();
+  const [deleteAssignment] = useDeleteAssignmentMutation();
 
   const typeForm = useForm({ defaultValues: { name: '', startTime: '', endTime: '', totalHours: 8 } });
   const assignForm = useForm({ defaultValues: { employeeId: '', shiftTypeId: '', effectiveFrom: '' } });
@@ -42,6 +48,16 @@ export default function ShiftsPage() {
     }
   };
 
+  const handleDeleteType = async (id: string, name: string) => {
+    if (!confirm(`Delete shift type "${name}"?`)) return;
+    try {
+      await deleteShiftType(id).unwrap();
+      toast.success('Shift type deleted');
+    } catch {
+      toast.error('Failed to delete shift type');
+    }
+  };
+
   const onCreateAssignment = async (data: any) => {
     try {
       await createAssignment(data).unwrap();
@@ -53,25 +69,49 @@ export default function ShiftsPage() {
     }
   };
 
+  const handleDeleteAssignment = async (id: string) => {
+    if (!confirm('Remove this shift assignment?')) return;
+    try {
+      await deleteAssignment(id).unwrap();
+      toast.success('Assignment removed');
+    } catch {
+      toast.error('Failed to remove assignment');
+    }
+  };
+
   const typeColumns = [
     { key: 'name', header: 'Name' },
     { key: 'startTime', header: 'Start' },
     { key: 'endTime', header: 'End' },
     { key: 'totalHours', header: 'Total Hours' },
+    {
+      key: 'actions', header: '', render: (r: any) => isHrAdmin ? (
+        <Button size="sm" variant="danger" onClick={() => handleDeleteType(r.id, r.name)}>Delete</Button>
+      ) : null,
+    },
   ];
 
   const assignColumns = [
     { key: 'employee', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : r.employeeId },
     { key: 'shiftType', header: 'Shift', render: (r: any) => r.shiftType?.name ?? r.shiftTypeId },
     { key: 'effectiveFrom', header: 'From', render: (r: any) => new Date(r.effectiveFrom).toLocaleDateString('en-IN') },
+    {
+      key: 'actions', header: '', render: (r: any) => isAdmin ? (
+        <Button size="sm" variant="danger" onClick={() => handleDeleteAssignment(r.id)}>Remove</Button>
+      ) : null,
+    },
   ];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-900">Shifts</h1>
-        {tab === 'types' && <Button size="sm" onClick={() => setCreateTypeModal(true)}>+ Shift Type</Button>}
-        {tab === 'assignments' && <Button size="sm" onClick={() => setCreateAssignModal(true)}>+ Assign Shift</Button>}
+        {tab === 'types' && isHrAdmin && (
+          <Button size="sm" onClick={() => setCreateTypeModal(true)}>+ Shift Type</Button>
+        )}
+        {tab === 'assignments' && isAdmin && (
+          <Button size="sm" onClick={() => setCreateAssignModal(true)}>+ Assign Shift</Button>
+        )}
       </div>
 
       <div className="flex gap-4 mb-6 border-b border-gray-200">

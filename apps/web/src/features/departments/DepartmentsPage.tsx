@@ -7,8 +7,10 @@ import {
   useGetDepartmentsQuery,
   useCreateDepartmentMutation,
   useUpdateDepartmentMutation,
+  useDeleteDepartmentMutation,
 } from './departmentsApi';
 import { useGetEmployeesQuery } from '@/features/employees/employeesApi';
+import { useAuth } from '@/hooks/useAuth';
 import type { Department } from '@/types';
 import Table from '@/components/ui/Table';
 import Button from '@/components/ui/Button';
@@ -33,12 +35,14 @@ type CreateForm = z.infer<typeof createSchema>;
 type ManageForm = z.infer<typeof manageSchema>;
 
 export default function DepartmentsPage() {
+  const { canManageDepartments } = useAuth();
   const [createModal, setCreateModal] = useState(false);
   const [selectedDepartment, setSelectedDepartment] = useState<Department | null>(null);
   const { data: departments, isLoading } = useGetDepartmentsQuery();
   const { data: employees } = useGetEmployeesQuery({});
   const [createDepartment, { isLoading: creating }] = useCreateDepartmentMutation();
   const [updateDepartment, { isLoading: updating }] = useUpdateDepartmentMutation();
+  const [deleteDepartment] = useDeleteDepartmentMutation();
 
   const createForm = useForm<CreateForm>({
     resolver: zodResolver(createSchema),
@@ -83,7 +87,6 @@ export default function DepartmentsPage() {
 
   const onManage = async (data: ManageForm) => {
     if (!selectedDepartment) return;
-
     try {
       await updateDepartment({
         id: selectedDepartment.id,
@@ -98,6 +101,17 @@ export default function DepartmentsPage() {
     } catch (err: any) {
       const message = err?.data?.message;
       toast.error(Array.isArray(message) ? message[0] : (message ?? 'Failed to update department'));
+    }
+  };
+
+  const handleDelete = async (department: Department) => {
+    if (!confirm(`Delete department "${department.name}"? This cannot be undone.`)) return;
+    try {
+      await deleteDepartment(department.id).unwrap();
+      toast.success('Department deleted');
+    } catch (err: any) {
+      const message = err?.data?.message;
+      toast.error(Array.isArray(message) ? message[0] : (message ?? 'Failed to delete department'));
     }
   };
 
@@ -116,11 +130,12 @@ export default function DepartmentsPage() {
     {
       key: 'actions',
       header: '',
-      render: (department: Department) => (
-        <Button size="sm" variant="secondary" onClick={() => openManageModal(department)}>
-          Manage
-        </Button>
-      ),
+      render: (department: Department) => canManageDepartments ? (
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={() => openManageModal(department)}>Manage</Button>
+          <Button size="sm" variant="danger" onClick={() => handleDelete(department)}>Delete</Button>
+        </div>
+      ) : null,
     },
   ];
 
@@ -133,7 +148,9 @@ export default function DepartmentsPage() {
             Maintain attendance defaults and assign operational department heads.
           </p>
         </div>
-        <Button size="sm" onClick={() => setCreateModal(true)}>Add Department</Button>
+        {canManageDepartments && (
+          <Button size="sm" onClick={() => setCreateModal(true)}>Add Department</Button>
+        )}
       </div>
 
       {isLoading ? <Spinner /> : <Table columns={columns} data={departments ?? []} />}

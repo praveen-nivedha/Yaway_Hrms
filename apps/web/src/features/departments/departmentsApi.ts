@@ -18,7 +18,16 @@ export const departmentsApi = api.injectEndpoints({
       transformResponse: (res: any) => res.data,
       invalidatesTags: ['Department', 'Employee'],
     }),
+    deleteDepartment: builder.mutation<void, string>({
+      query: (id) => ({ url: `/departments/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Department'],
+    }),
   }),
 });
 
-export const { useGetDepartmentsQuery, useCreateDepartmentMutation, useUpdateDepartmentMutation } = departmentsApi;
+export const {
+  useGetDepartmentsQuery,
+  useCreateDepartmentMutation,
+  useUpdateDepartmentMutation,
+  useDeleteDepartmentMutation,
+} = departmentsApi;

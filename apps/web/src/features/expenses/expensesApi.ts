@@ -11,6 +11,10 @@ export const expensesApi = api.injectEndpoints({
       query: (body) => ({ url: '/expenses', method: 'POST', body }),
       invalidatesTags: ['Expense'],
     }),
+    deleteExpense: builder.mutation<void, string>({
+      query: (id) => ({ url: `/expenses/${id}`, method: 'DELETE' }),
+      invalidatesTags: ['Expense'],
+    }),
     approveExpense: builder.mutation<any, string>({
       query: (id) => ({ url: `/expenses/${id}/approve`, method: 'PATCH' }),
       invalidatesTags: ['Expense'],
@@ -29,6 +33,7 @@ export const expensesApi = api.injectEndpoints({
 export const {
   useGetExpensesQuery,
   useCreateExpenseMutation,
+  useDeleteExpenseMutation,
   useApproveExpenseMutation,
   useRejectExpenseMutation,
   useReimburseExpenseMutation,

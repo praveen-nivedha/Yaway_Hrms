@@ -11,6 +11,14 @@ export const recruitmentApi = api.injectEndpoints({
       query: (body) => ({ url: '/recruitment/postings', method: 'POST', body }),
       invalidatesTags: ['Recruitment'],
     }),
+    updatePosting: builder.mutation<any, { id: string; data: any }>({
+      query: ({ id, data }) => ({ url: `/recruitment/postings/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: ['Recruitment'],
+    }),
+    closePosting: builder.mutation<any, string>({
+      query: (id) => ({ url: `/recruitment/postings/${id}/close`, method: 'PATCH' }),
+      invalidatesTags: ['Recruitment'],
+    }),
     getApplications: builder.query<any[], string>({
       query: (postingId) => `/recruitment/postings/${postingId}/applications`,
       transformResponse: (res: any) => res.data,
@@ -30,11 +38,7 @@ export const recruitmentApi = api.injectEndpoints({
       providesTags: ['Recruitment'],
     }),
     addRound: builder.mutation<any, { id: string; data: any }>({
-      query: ({ id, data }) => ({
-        url: `/recruitment/applications/${id}/rounds`,
-        method: 'POST',
-        body: data,
-      }),
+      query: ({ id, data }) => ({ url: `/recruitment/applications/${id}/rounds`, method: 'POST', body: data }),
       invalidatesTags: ['Recruitment'],
     }),
   }),
@@ -43,6 +47,8 @@ export const recruitmentApi = api.injectEndpoints({
 export const {
   useGetPostingsQuery,
   useCreatePostingMutation,
+  useUpdatePostingMutation,
+  useClosePostingMutation,
   useGetApplicationsQuery,
   useCreateApplicationMutation,
   useUpdateApplicationStatusMutation,
