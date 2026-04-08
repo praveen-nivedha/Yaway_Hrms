@@ -17,7 +17,7 @@ import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
 
 export default function ExpensesPage() {
-  const { isAdmin } = useAuth();
+  const { canApproveExpenses, canManagePayroll } = useAuth();
   const accessToken = useSelector((state: any) => state.auth?.accessToken);
   const [statusFilter, setStatusFilter] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -83,15 +83,15 @@ export default function ExpensesPage() {
     { key: 'description', header: 'Description' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
     {
-      key: 'actions', header: '', render: (r: any) => isAdmin ? (
+      key: 'actions', header: '', render: (r: any) => (canApproveExpenses || canManagePayroll) ? (
         <div className="flex gap-2">
-          {r.status === 'PENDING' && (
+          {r.status === 'PENDING' && canApproveExpenses && (
             <>
               <Button size="sm" onClick={() => handleApprove(r.id)}>Approve</Button>
               <Button size="sm" variant="danger" onClick={() => handleReject(r.id)}>Reject</Button>
             </>
           )}
-          {r.status === 'APPROVED' && (
+          {r.status === 'APPROVED' && canManagePayroll && (
             <Button size="sm" variant="secondary" onClick={() => handleReimburse(r.id)}>Reimburse</Button>
           )}
         </div>
@@ -104,7 +104,7 @@ export default function ExpensesPage() {
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-900">Expenses</h1>
         <div className="flex gap-2">
-          {isAdmin && (
+          {canApproveExpenses && (
             <Button size="sm" variant="secondary" onClick={handleExport}>Export CSV</Button>
           )}
           <Button size="sm" onClick={() => setShowForm(!showForm)}>

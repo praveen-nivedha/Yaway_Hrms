@@ -16,7 +16,7 @@ import Select from '@/components/ui/Select';
 import Spinner from '@/components/ui/Spinner';
 
 export default function AnnouncementsPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isHrAdmin } = useAuth();
   const [createModal, setCreateModal] = useState(false);
   const { data: announcements, isLoading } = useGetAnnouncementsQuery();
   const [createAnnouncement, { isLoading: creating }] = useCreateAnnouncementMutation();
@@ -87,7 +87,7 @@ export default function AnnouncementsPage() {
                   </p>
                 )}
               </div>
-              {isAdmin && (
+              {isHrAdmin && (
                 <Button size="sm" variant="ghost" onClick={() => handleExpire(ann.id)} className="text-red-500 hover:text-red-700 ml-4">
                   Remove
                 </Button>
