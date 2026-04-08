@@ -22,18 +22,20 @@ export default function WorklogPage() {
   const [completeWorklog] = useCompleteWorklogMutation();
 
   const { register, handleSubmit, reset } = useForm({
-    defaultValues: { title: '', description: '', estimatedMins: 60 },
+    defaultValues: { title: '', description: '', taskType: 'OTHER' as const, projectName: '', clientName: '', billable: false },
   });
 
   const onSubmit = async (data: any) => {
     try {
-      await createWorklog({ ...data, date }).unwrap();
+      const payload = Object.fromEntries(Object.entries({ ...data, date }).filter(([, v]) => v !== '' && v !== undefined));
+      await createWorklog(payload).unwrap();
       toast.success('Task added');
       reset();
       setShowForm(false);
       refetch();
-    } catch {
-      toast.error('Failed to add task');
+    } catch (err: any) {
+      const msg = err?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to add task'));
     }
   };
 
@@ -68,7 +70,23 @@ export default function WorklogPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
             <Input label="Task Title" {...register('title')} />
             <Input label="Description" {...register('description')} />
-            <Input label="Estimated Minutes" type="number" {...register('estimatedMins', { valueAsNumber: true })} />
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Task Type</label>
+              <select {...register('taskType')} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                <option value="FEATURE">Feature</option>
+                <option value="BUG_FIX">Bug Fix</option>
+                <option value="MEETING">Meeting</option>
+                <option value="TRAINING">Training</option>
+                <option value="SUPPORT">Support</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+            <Input label="Project Name (optional)" {...register('projectName')} />
+            <Input label="Client Name (optional)" {...register('clientName')} />
+            <div className="flex items-center gap-2">
+              <input type="checkbox" id="billable" {...register('billable')} className="rounded border-gray-300" />
+              <label htmlFor="billable" className="text-sm text-gray-700">Billable</label>
+            </div>
             <Button type="submit" disabled={creating}>{creating ? 'Adding...' : 'Add Task'}</Button>
           </form>
         </div>
@@ -81,7 +99,8 @@ export default function WorklogPage() {
               <div>
                 <h3 className="font-medium text-gray-900">{log.title}</h3>
                 {log.description && <p className="text-sm text-gray-500 mt-0.5">{log.description}</p>}
-                <p className="text-xs text-gray-400 mt-1">Est: {log.estimatedMins}m</p>
+                <p className="text-xs text-gray-400 mt-1">{log.taskType}</p>
+                {log.projectName && <p className="text-xs text-gray-400">{log.projectName}{log.clientName ? ` · ${log.clientName}` : ''}{log.billable ? ' · Billable' : ''}</p>}
               </div>
               <div className="flex items-center gap-2">
                 <Badge label={log.status ?? 'PENDING'} variant={statusColor[log.status ?? 'PENDING']} />
