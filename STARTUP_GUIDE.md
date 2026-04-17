@@ -103,10 +103,19 @@ pnpm dev
 
 ### Face Service (attendance face recognition)
 ```bash
+cd "S:/Yaway Projects/yaway-HRMS"
+pnpm dev:face
+```
+
+The command above starts face-service on `http://localhost:8000` in stable mode.
+
+If you install Python dependencies for the first time, run:
+```bash
 cd "S:/Yaway Projects/yaway-HRMS/apps/face-service"
 pip install -r requirements.txt
-uvicorn main:app --reload
 ```
+
+Avoid `uvicorn main:app --reload` on Windows if you see `WinError 5` and repeated multiprocessing errors; that keeps the service unavailable to the API/frontend.
 
 ---
 

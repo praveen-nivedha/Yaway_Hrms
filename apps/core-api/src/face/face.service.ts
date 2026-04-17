@@ -40,7 +40,7 @@ export class FaceService {
       return res.data.encoding;
     } catch (err: unknown) {
       const error = err as AxiosError<FaceServiceErrorResponse>;
-      if (error.response?.status === 400) {
+      if (error.response?.status === 400 || error.response?.status === 422) {
         throw new BadRequestException(
           error.response.data?.detail ?? 'No face detected',
         );
@@ -66,7 +66,7 @@ export class FaceService {
       return res.data;
     } catch (err: unknown) {
       const error = err as AxiosError<FaceServiceErrorResponse>;
-      if (error.response?.status === 400) {
+      if (error.response?.status === 400 || error.response?.status === 422) {
         throw new BadRequestException(
           error.response.data?.detail ?? 'No face detected in frame',
         );

@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "turbo run dev",
+    "dev:face": "python -m uvicorn main:app --app-dir apps/face-service --host 0.0.0.0 --port 8000",
     "build": "turbo run build",
     "test": "turbo run test",
     "lint": "turbo run lint"

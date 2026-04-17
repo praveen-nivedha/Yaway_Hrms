@@ -325,15 +325,17 @@ export default function KioskAttendancePage() {
       throw new Error('Camera is not ready yet. Wait a moment and retry.');
     }
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const maxCaptureWidth = 640;
+    const scale = Math.min(1, maxCaptureWidth / video.videoWidth);
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) {
       throw new Error('Unable to access capture canvas.');
     }
 
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.9);
+    return canvas.toDataURL('image/jpeg', 0.75);
   };
 
   const handleActivation = async (event: React.FormEvent) => {

@@ -1,4 +1,5 @@
 import base64
+import binascii
 import io
 import numpy as np
 from PIL import Image
@@ -6,8 +7,23 @@ import cv2
 from typing import Optional
 
 def decode_base64_image(image_base64: str) -> np.ndarray:
-    image_data = base64.b64decode(image_base64)
-    image = Image.open(io.BytesIO(image_data)).convert("RGB")
+    if not image_base64:
+        raise ValueError("Image payload is empty")
+
+    payload = image_base64.strip()
+    if payload.startswith("data:") and "," in payload:
+        payload = payload.split(",", 1)[1]
+
+    try:
+        image_data = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError("Invalid base64 image payload") from exc
+
+    try:
+        image = Image.open(io.BytesIO(image_data)).convert("RGB")
+    except Exception as exc:
+        raise ValueError("Invalid image payload") from exc
+
     return cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
 
 def detect_and_encode_face(image: np.ndarray) -> Optional[str]:
