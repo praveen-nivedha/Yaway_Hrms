@@ -6,6 +6,7 @@ import { api } from '@/app/api';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useGetEmployeeQuery,
+  useGetEmployeesQuery,
   useSetEmployeeRoleMutation,
   useUpdateEmployeeMutation,
   useUpdateEmployeeStatusMutation,
@@ -55,6 +56,7 @@ export default function EmployeeDetailPage() {
   const employeeId = id ?? user?.employeeId ?? '';
   const { data: employee, isLoading } = useGetEmployeeQuery(employeeId, { skip: !employeeId });
   const { data: departments } = useGetDepartmentsQuery();
+  const { data: allEmployees } = useGetEmployeesQuery({});
   const [setEmployeeRole, { isLoading: savingRole }] = useSetEmployeeRoleMutation();
   const [updateEmployee, { isLoading: saving }] = useUpdateEmployeeMutation();
   const [updateEmployeeStatus, { isLoading: savingStatus }] = useUpdateEmployeeStatusMutation();
@@ -101,6 +103,7 @@ export default function EmployeeDetailPage() {
       bankName: employee.bankName ?? '',
       bankAccountNo: employee.bankAccountNo ?? '',
       bankIfsc: employee.bankIfsc ?? '',
+      managerId: (employee as any).managerId ?? '',
     });
     setEditOpen(true);
   };
@@ -229,6 +232,16 @@ export default function EmployeeDetailPage() {
             <div><span className="text-gray-500">Employment Type:</span> <span className="text-gray-800">{employee.employmentType ?? '-'}</span></div>
             <div><span className="text-gray-500">Attendance Mode:</span> <span className="text-gray-800">{employee.attendanceMode}</span></div>
             <div><span className="text-gray-500">Face Registered:</span> <span className="text-gray-800">{employee.faceEncoding ? 'Yes' : 'No'}</span></div>
+            <div>
+              <span className="text-gray-500">Reports To:</span>{' '}
+              <span className="text-gray-800">
+                {(employee as any).managerId
+                  ? (allEmployees ?? []).find((e: any) => e.id === (employee as any).managerId)
+                    ? `${(allEmployees ?? []).find((e: any) => e.id === (employee as any).managerId)!.firstName} ${(allEmployees ?? []).find((e: any) => e.id === (employee as any).managerId)!.lastName}`
+                    : 'Unknown'
+                  : '-'}
+              </span>
+            </div>
             <div><span className="text-gray-500">PAN:</span> <span className="text-gray-800 font-mono">{maskPan(employee.panNumber)}</span></div>
             <div><span className="text-gray-500">Aadhaar:</span> <span className="text-gray-800 font-mono">{maskAadhaar(employee.aadharNumber)}</span></div>
             <div><span className="text-gray-500">PF Number:</span> <span className="text-gray-800">{employee.pfNumber ?? '-'}</span></div>
@@ -403,6 +416,17 @@ export default function EmployeeDetailPage() {
               </select>
             </div>
             <Input label="Joining Date" type="date" {...register('joiningDate')} />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Reports To (Manager)</label>
+            <select {...register('managerId')} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+              <option value="">No manager</option>
+              {(allEmployees ?? [])
+                .filter((e: any) => e.id !== employeeId)
+                .map((e: any) => (
+                  <option key={e.id} value={e.id}>{e.firstName} {e.lastName} ({e.employeeCode})</option>
+                ))}
+            </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>

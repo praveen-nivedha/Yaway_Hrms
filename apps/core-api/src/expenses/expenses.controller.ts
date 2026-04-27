@@ -41,7 +41,16 @@ export class ExpensesController {
     @Query('month') month: string | undefined,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.expensesService.findAll(req.user.organizationId, month);
+    const isHr = [Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER].includes(
+      req.user.role as Role,
+    );
+    return isHr
+      ? this.expensesService.findAll(req.user.organizationId, month)
+      : this.expensesService.findOwnExpenses(
+          req.user.id,
+          req.user.organizationId,
+          month,
+        );
   }
 
   @Get('export/csv')

@@ -32,6 +32,7 @@ services:
     ports:
       - "3000:3000"
     environment:
+      TZ: Asia/Kolkata
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/yaway_hrms
       REDIS_URL: redis://redis:6379
       FACE_SERVICE_URL: http://face-service:8000

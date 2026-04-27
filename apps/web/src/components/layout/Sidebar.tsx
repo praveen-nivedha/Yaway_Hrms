@@ -28,7 +28,9 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Recruitment', path: '/recruitment', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], feature: 'recruitment', icon: 'RC' },
   { label: 'Performance', path: '/performance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], feature: 'performance', icon: 'PF' },
   { label: 'Compliance', path: '/compliance', roles: ['SUPER_ADMIN', 'HR_ADMIN'], feature: 'compliance', icon: 'CP' },
+  { label: 'Worklog', path: '/worklog', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'WL' },
   { label: 'Announcements', path: '/announcements', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'AN' },
+  { label: 'Notifications', path: '/notifications', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'NF' },
   { label: 'Audit Log', path: '/audit-log', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'AL' },
   { label: 'Settings', path: '/settings', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'ST' },
 ];
@@ -42,6 +44,7 @@ const EMPLOYEE_NAV: NavItem[] = [
   { label: 'Announcements', path: '/employee/announcements', roles: ['EMPLOYEE'], icon: 'AN' },
   { label: 'Corrections', path: '/employee/attendance-correction', roles: ['EMPLOYEE'], icon: 'CR' },
   { label: 'Salary Advance', path: '/employee/salary-advance', roles: ['EMPLOYEE'], icon: 'SA' },
+  { label: 'Notifications', path: '/employee/notifications', roles: ['EMPLOYEE'], icon: 'NF' },
 ];
 
 interface SidebarProps {

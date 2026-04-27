@@ -54,14 +54,16 @@ export default function ReviewPage() {
   const isManager = ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'].includes(user?.role ?? '');
 
   const columns = [
-    { key: 'employee', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : r.employeeId },
-    { key: 'rating', header: 'Rating', render: (r: any) => r.rating ? `${r.rating}/5` : '-' },
-    { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status ?? 'PENDING'} variant={statusColor[r.status ?? 'PENDING']} /> },
+    { key: 'employee', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : '-' },
+    { key: 'reviewer', header: 'Reviewer', render: (r: any) => r.reviewer ? `${r.reviewer.firstName} ${r.reviewer.lastName}` : '-' },
+    { key: 'reviewType', header: 'Type', render: (r: any) => <Badge label={r.reviewType ?? 'MANAGER'} variant="blue" /> },
+    { key: 'rating', header: 'Rating', render: (r: any) => r.overallRating ? `${r.overallRating}/5` : '-' },
+    { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status ?? 'DRAFT'} variant={statusColor[r.status ?? 'DRAFT']} /> },
     {
       key: 'actions', header: '', render: (r: any) => (
         <div className="flex gap-2">
-          {isManager && r.status === 'PENDING' && (
-            <Button size="sm" onClick={() => { setReviewModal({ open: true, review: r }); setRating(3); setManagerComments(''); }}>
+          {isManager && r.status === 'DRAFT' && (
+            <Button size="sm" onClick={() => { setReviewModal({ open: true, review: r }); setRating(3); setManagerComments(''); setGoals([]); }}>
               Review
             </Button>
           )}

@@ -130,7 +130,7 @@ export class PerformanceService {
     cycleId?: string,
     employeeId?: string,
   ) {
-    return this.prisma.performanceReview.findMany({
+    const reviews = await this.prisma.performanceReview.findMany({
       where: {
         organizationId,
         ...(cycleId ? { cycleId } : {}),
@@ -139,6 +139,24 @@ export class PerformanceService {
       include: { cycle: { select: { name: true, status: true } } },
       orderBy: { cycle: { startDate: 'desc' } },
     });
+
+    if (reviews.length === 0) return reviews;
+
+    // PerformanceReview has no Prisma relation to Employee — enrich manually
+    const employeeIds = [
+      ...new Set([...reviews.map((r) => r.employeeId), ...reviews.map((r) => r.reviewerId)]),
+    ];
+    const employees = await this.prisma.employee.findMany({
+      where: { id: { in: employeeIds } },
+      select: { id: true, firstName: true, lastName: true, employeeCode: true },
+    });
+    const empMap = new Map(employees.map((e) => [e.id, e]));
+
+    return reviews.map((r) => ({
+      ...r,
+      employee: empMap.get(r.employeeId) ?? null,
+      reviewer: empMap.get(r.reviewerId) ?? null,
+    }));
   }
 
   async submitReview(

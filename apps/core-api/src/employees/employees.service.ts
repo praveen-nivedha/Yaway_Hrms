@@ -63,6 +63,13 @@ export class EmployeesService {
     });
   }
 
+  async findByUserId(userId: string, organizationId: string) {
+    return this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+      select: { id: true },
+    });
+  }
+
   async findOne(id: string, organizationId: string) {
     const employee = await this.prisma.employee.findFirst({
       where: { id, organizationId },
@@ -685,7 +692,7 @@ export class EmployeesService {
         await tx.user.update({
           where: { id: employee.user.id },
           data: {
-            isActive: true,
+            isActive: dto.status === EmployeeStatus.ACTIVE,
           },
         });
       }

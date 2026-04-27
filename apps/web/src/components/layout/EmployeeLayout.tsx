@@ -12,6 +12,7 @@ const AnnouncementsPage = lazy(() => import('@/features/announcements/Announceme
 const EmployeeDetailPage = lazy(() => import('@/features/employees/EmployeeDetailPage'));
 const CorrectionPage = lazy(() => import('@/features/attendance/CorrectionPage'));
 const SalaryAdvancePage = lazy(() => import('@/features/payroll/SalaryAdvancePage'));
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
 
 export default function EmployeeLayout() {
   return (
@@ -30,6 +31,7 @@ export default function EmployeeLayout() {
               <Route path="profile" element={<EmployeeDetailPage />} />
               <Route path="attendance-correction" element={<CorrectionPage />} />
               <Route path="salary-advance" element={<SalaryAdvancePage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
               <Route path="*" element={<Navigate to="attendance" replace />} />
             </Routes>
           </Suspense>

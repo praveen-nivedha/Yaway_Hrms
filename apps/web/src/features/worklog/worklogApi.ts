@@ -2,7 +2,7 @@ import { api } from '@/app/api';
 
 export const worklogApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getWorklogs: builder.query<any[], { date?: string }>({
+    getWorklogs: builder.query<any[], { date?: string; employeeId?: string }>({
       query: (params) => ({ url: '/worklog', params }),
       transformResponse: (res: any) => res.data,
       providesTags: ['Worklog'],

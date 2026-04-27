@@ -54,6 +54,27 @@ export class ExpensesService {
     return this.prisma.expense.findMany({ where, orderBy: { date: 'desc' } });
   }
 
+  async findOwnExpenses(userId: string, organizationId: string, monthStr?: string) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+      select: { id: true },
+    });
+    if (!employee) return [];
+
+    const where: Prisma.ExpenseWhereInput = {
+      organizationId,
+      employeeId: employee.id,
+    };
+    if (monthStr) {
+      const [year, month] = monthStr.split('-').map(Number);
+      where.date = {
+        gte: new Date(year, month - 1, 1),
+        lte: new Date(year, month, 0),
+      };
+    }
+    return this.prisma.expense.findMany({ where, orderBy: { date: 'desc' } });
+  }
+
   async findOne(id: string, organizationId: string) {
     const expense = await this.prisma.expense.findFirst({
       where: { id, organizationId },

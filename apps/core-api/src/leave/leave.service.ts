@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateLeaveTypeDto } from './dto/create-leave-type.dto';
@@ -241,37 +242,49 @@ export class LeaveService {
       where: { organizationId, user: { id: approverId } },
     });
 
-    const updated = await this.prisma.leaveRequest.update({
-      where: { id },
-      data: {
-        status: LeaveStatus.APPROVED,
-        approvedById: approverEmployee?.id ?? null,
-        approvedAt: new Date(),
-      },
-    });
-
     const year = leaveReq.startDate.getFullYear();
-    await this.prisma.leaveBalance.upsert({
-      where: {
-        employeeId_leaveTypeId_year: {
+
+    // Atomically claim PENDING status and deduct balance in one transaction.
+    // updateMany with a status condition acts as an optimistic lock — only one
+    // concurrent approval succeeds; the second sees count=0 and throws.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.leaveRequest.updateMany({
+        where: { id, organizationId, status: LeaveStatus.PENDING },
+        data: {
+          status: LeaveStatus.APPROVED,
+          approvedById: approverEmployee?.id ?? null,
+          approvedAt: new Date(),
+        },
+      });
+      if (claimed.count === 0) {
+        throw new ConflictException('Leave request has already been processed');
+      }
+
+      await tx.leaveBalance.upsert({
+        where: {
+          employeeId_leaveTypeId_year: {
+            employeeId: leaveReq.employeeId,
+            leaveTypeId: leaveReq.leaveTypeId,
+            year,
+          },
+        },
+        update: {
+          used: { increment: leaveReq.totalDays },
+          remaining: { decrement: leaveReq.totalDays },
+        },
+        create: {
+          organizationId,
           employeeId: leaveReq.employeeId,
           leaveTypeId: leaveReq.leaveTypeId,
           year,
+          // No prior balance row — grant exactly what's being consumed (no overdraft)
+          allocated: leaveReq.totalDays,
+          used: leaveReq.totalDays,
+          remaining: 0,
         },
-      },
-      update: {
-        used: { increment: leaveReq.totalDays },
-        remaining: { decrement: leaveReq.totalDays },
-      },
-      create: {
-        organizationId,
-        employeeId: leaveReq.employeeId,
-        leaveTypeId: leaveReq.leaveTypeId,
-        year,
-        allocated: 0,
-        used: leaveReq.totalDays,
-        remaining: -leaveReq.totalDays,
-      },
+      });
+
+      return tx.leaveRequest.findUnique({ where: { id } });
     });
 
     await this.createOnLeaveAttendanceRecords(
@@ -553,6 +566,18 @@ export class LeaveService {
     while (cursor <= end) {
       const date = new Date(cursor);
       date.setHours(0, 0, 0, 0);
+
+      // Don't overwrite an existing check-in record (e.g. retroactive leave on a day
+      // the employee already clocked in — preserve the attendance data).
+      const existing = await this.prisma.attendanceDay.findUnique({
+        where: { employeeId_date: { employeeId, date } },
+        select: { checkIn: true },
+      });
+      if (existing?.checkIn) {
+        cursor.setDate(cursor.getDate() + 1);
+        continue;
+      }
+
       await this.prisma.attendanceDay.upsert({
         where: { employeeId_date: { employeeId, date } },
         update: { status: AttendanceStatus.ON_LEAVE },

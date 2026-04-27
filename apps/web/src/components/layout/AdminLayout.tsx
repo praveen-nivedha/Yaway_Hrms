@@ -35,6 +35,8 @@ const OrgChartPage = lazy(() => import('@/features/employees/OrgChartPage'));
 const SalaryAdvancePage = lazy(() => import('@/features/payroll/SalaryAdvancePage'));
 const CorrectionPage = lazy(() => import('@/features/attendance/CorrectionPage'));
 const AuditLogPage = lazy(() => import('@/features/audit/AuditLogPage'));
+const WorklogAdminPage = lazy(() => import('@/features/worklog/WorklogAdminPage'));
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
 
 function RoleRoute({ children, roles }: { children: ReactNode; roles: string[] }) {
   const { user } = useAuth();
@@ -123,6 +125,8 @@ export default function AdminLayout() {
                 )}
               />
               <Route path="announcements" element={<AnnouncementsPage />} />
+              <Route path="worklog" element={<WorklogAdminPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
               <Route
                 path="audit-log"
                 element={(

@@ -268,6 +268,15 @@ export class AttendanceService {
       employeeCode,
     );
 
+    const today = this.getAttendanceDate();
+    const todayRecord = await this.prisma.attendanceDay.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: today } },
+      select: { checkIn: true, checkOut: true },
+    });
+
+    const checkedIn = !!todayRecord?.checkIn && !todayRecord?.checkOut;
+    const checkedOut = !!todayRecord?.checkOut;
+
     return {
       id: employee.id,
       employeeCode: employee.employeeCode,
@@ -276,6 +285,7 @@ export class AttendanceService {
       departmentName: employee.department?.name ?? null,
       kioskReady: this.isKioskReady(employee),
       guidance: this.getKioskGuidance(employee),
+      todayStatus: checkedOut ? 'CHECKED_OUT' : checkedIn ? 'CHECKED_IN' : 'NOT_CHECKED_IN',
     };
   }
 
@@ -325,7 +335,7 @@ export class AttendanceService {
             confidence,
             ip,
           )
-        : await this.completeKioskCheckOut(employee.id, today, currentRecord);
+        : await this.completeKioskCheckOut(employee.id, kiosk.organizationId, today, currentRecord);
 
     await this.prisma.auditLog
       .create({
@@ -400,6 +410,18 @@ export class AttendanceService {
       );
     }
 
+    const today = this.getAttendanceDate();
+
+    const existing = await this.prisma.attendanceDay.findUnique({
+      where: { employeeId_date: { employeeId: employee.id, date: today } },
+    });
+    if (existing?.checkIn && !existing?.checkOut) {
+      throw new ConflictException('You are already checked in today');
+    }
+    if (existing?.checkOut) {
+      throw new ConflictException('You have already completed attendance for today');
+    }
+
     const faceConfidence = dto.faceImage
       ? (
           await this.verifyEmployeeFace(
@@ -409,8 +431,6 @@ export class AttendanceService {
           )
         ).confidence
       : null;
-
-    const today = this.getAttendanceDate();
 
     return this.prisma.attendanceDay.upsert({
       where: { employeeId_date: { employeeId: employee.id, date: today } },
@@ -456,15 +476,14 @@ export class AttendanceService {
     }
 
     const checkOutTime = new Date();
-    const workedMinutes = this.calculateWorkedMinutes(
-      existing.checkIn,
-      checkOutTime,
-    );
-    const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes);
+    const workedMinutes = this.calculateWorkedMinutes(existing.checkIn, checkOutTime);
+    const shiftMinutes = await this.getEmployeeShiftMinutes(employee.id, organizationId, today);
+    const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes, shiftMinutes);
+    const status = workedMinutes >= shiftMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.HALF_DAY;
 
     return this.prisma.attendanceDay.update({
       where: { id: existing.id },
-      data: { checkOut: checkOutTime, workedMinutes, overtimeMinutes },
+      data: { checkOut: checkOutTime, workedMinutes, overtimeMinutes, status },
     });
   }
 
@@ -929,6 +948,7 @@ export class AttendanceService {
 
   private async completeKioskCheckOut(
     employeeId: string,
+    organizationId: string,
     date: Date,
     currentRecord: {
       id: string;
@@ -946,20 +966,14 @@ export class AttendanceService {
     }
 
     const checkOutTime = new Date();
-    const workedMinutes = this.calculateWorkedMinutes(
-      currentRecord.checkIn,
-      checkOutTime,
-    );
-    const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes);
+    const workedMinutes = this.calculateWorkedMinutes(currentRecord.checkIn, checkOutTime);
+    const shiftMinutes = await this.getEmployeeShiftMinutes(employeeId, organizationId, date);
+    const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes, shiftMinutes);
+    const status = workedMinutes >= shiftMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.HALF_DAY;
 
     return this.prisma.attendanceDay.update({
       where: { id: currentRecord.id },
-      data: {
-        checkOut: checkOutTime,
-        workedMinutes,
-        overtimeMinutes,
-        status: AttendanceStatus.PRESENT,
-      },
+      data: { checkOut: checkOutTime, workedMinutes, overtimeMinutes, status },
     });
   }
 
@@ -970,14 +984,55 @@ export class AttendanceService {
   }
 
   private calculateWorkedMinutes(checkIn: Date, checkOut: Date) {
-    return Math.max(
-      0,
-      Math.floor((checkOut.getTime() - checkIn.getTime()) / 60000),
-    );
+    return Math.max(0, Math.floor((checkOut.getTime() - checkIn.getTime()) / 60000));
   }
 
-  private calculateOvertimeMinutes(workedMinutes: number) {
-    return Math.max(0, workedMinutes - 540);
+  private calculateOvertimeMinutes(workedMinutes: number, shiftMinutes: number) {
+    return Math.max(0, workedMinutes - shiftMinutes);
+  }
+
+  private async getEmployeeShiftMinutes(
+    employeeId: string,
+    organizationId: string,
+    date: Date,
+  ): Promise<number> {
+    const DEFAULT_SHIFT_MINUTES = 480; // 8 hours
+
+    // Fetch employee's departmentId for department-level fallback
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: employeeId, organizationId },
+      select: { departmentId: true },
+    });
+
+    // Try employee-level assignment first, then department-level
+    const assignment = await (this.prisma as any).shiftAssignment.findFirst({
+      where: {
+        organizationId,
+        AND: [
+          { effectiveFrom: { lte: date } },
+          { OR: [{ effectiveTo: null }, { effectiveTo: { gte: date } }] },
+          {
+            OR: [
+              { employeeId },
+              ...(employee?.departmentId
+                ? [{ departmentId: employee.departmentId, employeeId: null }]
+                : []),
+            ],
+          },
+        ],
+      },
+      include: { shiftType: { select: { totalHours: true } } },
+      orderBy: [
+        { employeeId: { sort: 'desc', nulls: 'last' } }, // employee-specific before department-level (nulls last)
+        { effectiveFrom: 'desc' },
+      ],
+    });
+
+    if (assignment?.shiftType?.totalHours) {
+      return Math.round(assignment.shiftType.totalHours * 60);
+    }
+
+    return DEFAULT_SHIFT_MINUTES;
   }
 
   async submitCorrection(
@@ -1050,22 +1105,35 @@ export class AttendanceService {
             new Date(correction.requestedCheckIn).getTime()
           : 0;
 
-      await this.prisma.attendanceDay.updateMany({
-        where: {
-          employeeId: correction.employeeId,
-          date: correction.date,
-        },
-        data: {
-          ...(correction.requestedCheckIn ? { checkIn: correction.requestedCheckIn } : {}),
-          ...(correction.requestedCheckOut ? { checkOut: correction.requestedCheckOut } : {}),
-          ...(workedMs > 0
-            ? {
-                workedMinutes: Math.floor(workedMs / 60000),
-                status: AttendanceStatus.PRESENT,
-              }
-            : {}),
-        },
-      });
+      if (workedMs > 0) {
+        const workedMinutes = Math.floor(workedMs / 60000);
+        const shiftMinutes = await this.getEmployeeShiftMinutes(
+          correction.employeeId,
+          organizationId,
+          correction.date,
+        );
+        const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes, shiftMinutes);
+        const status = workedMinutes >= shiftMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.HALF_DAY;
+
+        await this.prisma.attendanceDay.updateMany({
+          where: { employeeId: correction.employeeId, date: correction.date },
+          data: {
+            ...(correction.requestedCheckIn ? { checkIn: correction.requestedCheckIn } : {}),
+            ...(correction.requestedCheckOut ? { checkOut: correction.requestedCheckOut } : {}),
+            workedMinutes,
+            overtimeMinutes,
+            status,
+          },
+        });
+      } else {
+        await this.prisma.attendanceDay.updateMany({
+          where: { employeeId: correction.employeeId, date: correction.date },
+          data: {
+            ...(correction.requestedCheckIn ? { checkIn: correction.requestedCheckIn } : {}),
+            ...(correction.requestedCheckOut ? { checkOut: correction.requestedCheckOut } : {}),
+          },
+        });
+      }
     }
 
     return updated;
@@ -1075,31 +1143,36 @@ export class AttendanceService {
     const date = dateStr ? new Date(dateStr) : new Date();
     date.setHours(0, 0, 0, 0);
 
-    const employees = await this.prisma.employee.findMany({
-      where: { organizationId, status: EmployeeStatus.ACTIVE },
-      select: { id: true, attendanceMode: true },
-    });
+    const [employees, existing] = await Promise.all([
+      this.prisma.employee.findMany({
+        where: { organizationId, status: EmployeeStatus.ACTIVE },
+        select: { id: true, attendanceMode: true },
+      }),
+      this.prisma.attendanceDay.findMany({
+        where: { organizationId, date },
+        select: { employeeId: true },
+      }),
+    ]);
 
-    let marked = 0;
-    for (const emp of employees) {
-      const existing = await this.prisma.attendanceDay.findUnique({
-        where: { employeeId_date: { employeeId: emp.id, date } },
-      });
-      if (!existing) {
-        await this.prisma.attendanceDay.create({
-          data: {
-            organizationId,
-            employeeId: emp.id,
-            date,
-            status: AttendanceStatus.ABSENT,
-            checkInMode: emp.attendanceMode,
-          },
-        });
-        marked++;
-      }
+    const existingSet = new Set(existing.map((r) => r.employeeId));
+    const toCreate = employees.filter((emp) => !existingSet.has(emp.id));
+
+    if (toCreate.length === 0) {
+      return { marked: 0, date: date.toISOString().split('T')[0] };
     }
 
-    return { marked, date: date.toISOString().split('T')[0] };
+    await this.prisma.attendanceDay.createMany({
+      data: toCreate.map((emp) => ({
+        organizationId,
+        employeeId: emp.id,
+        date,
+        status: AttendanceStatus.ABSENT,
+        checkInMode: emp.attendanceMode,
+      })),
+      skipDuplicates: true,
+    });
+
+    return { marked: toCreate.length, date: date.toISOString().split('T')[0] };
   }
 
   async getMonthlyRecords(

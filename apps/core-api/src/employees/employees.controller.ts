@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
   Req,
+  ForbiddenException,
 } from '@nestjs/common';
 import { EmployeesService } from './employees.service';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
@@ -29,6 +30,7 @@ export class EmployeesController {
   constructor(private employeesService: EmployeesService) {}
 
   @Get()
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD)
   findAll(
     @Req() req: AuthenticatedRequest,
     @Query('departmentId') departmentId?: string,
@@ -83,7 +85,25 @@ export class EmployeesController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+  async findOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    const isAdminRole = [
+      Role.SUPER_ADMIN,
+      Role.HR_ADMIN,
+      Role.HR_MANAGER,
+      Role.DEPT_HEAD,
+    ].includes(req.user.role as Role);
+
+    if (!isAdminRole) {
+      // EMPLOYEE role may only fetch their own record
+      const self = await this.employeesService.findByUserId(
+        req.user.id,
+        req.user.organizationId,
+      );
+      if (!self || self.id !== id) {
+        throw new ForbiddenException('You can only view your own employee record');
+      }
+    }
+
     return this.employeesService.findOne(id, req.user.organizationId);
   }
 

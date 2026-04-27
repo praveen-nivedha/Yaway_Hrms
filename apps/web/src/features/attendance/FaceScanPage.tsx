@@ -54,6 +54,7 @@ export default function FaceScanPage() {
 
   const attendanceMode = employee?.attendanceMode ?? 'IP_WHITELIST';
   const isCheckedIn = todayStatus?.checkIn && !todayStatus?.checkOut;
+  const isCheckedOut = !!todayStatus?.checkOut;
 
   const statusColor: Record<string, 'green' | 'red' | 'yellow' | 'blue'> = {
     PRESENT: 'green',
@@ -178,6 +179,13 @@ export default function FaceScanPage() {
         <div className="mt-6 rounded-lg bg-gray-50 p-5 text-center">
           {isCheckedIn && todayStatus?.checkIn ? (
             <CheckInTimer checkInTime={todayStatus.checkIn} />
+          ) : isCheckedOut ? (
+            <div>
+              <p className="text-sm font-medium text-green-700">Attendance complete for today</p>
+              <p className="text-xs text-gray-400 mt-1">
+                {Math.floor((todayStatus as any).workedMinutes / 60)}h {(todayStatus as any).workedMinutes % 60}m worked
+              </p>
+            </div>
           ) : (
             <p className="text-sm text-gray-400">Not checked in yet</p>
           )}
@@ -198,7 +206,7 @@ export default function FaceScanPage() {
           )}
 
           <div className="mt-5 flex justify-center gap-4">
-            {!isCheckedIn ? (
+            {isCheckedOut ? null : !isCheckedIn ? (
               <Button
                 onClick={handleCheckIn}
                 disabled={checkingIn || acquiringGps || attendanceMode === 'KIOSK'}

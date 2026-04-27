@@ -1,11 +1,29 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import IORedis from 'ioredis';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
-export class DocumentsService {
+export class DocumentsService implements OnModuleInit, OnModuleDestroy {
+  private connection: IORedis;
+  private queue: Queue;
+
   constructor(private config: ConfigService) {}
+
+  onModuleInit() {
+    this.connection = new IORedis(
+      this.config.get<string>('REDIS_URL', 'redis://localhost:6379'),
+      { maxRetriesPerRequest: null },
+    );
+    this.connection.on('error', () => {});
+    this.queue = new Queue('documents', { connection: this.connection });
+    this.queue.on('error', () => {});
+  }
+
+  async onModuleDestroy() {
+    await this.queue.close().catch(() => {});
+    await this.connection.quit().catch(() => {});
+  }
 
   async generatePayslip(
     payrollId: string,
@@ -62,24 +80,6 @@ export class DocumentsService {
   }
 
   private async enqueue(name: string, payload: Record<string, unknown>) {
-    const connection = new IORedis(
-      this.config.get<string>('REDIS_URL', 'redis://localhost:6379'),
-      {
-        lazyConnect: true,
-        maxRetriesPerRequest: null,
-        enableOfflineQueue: false,
-      },
-    );
-    connection.on('error', () => {});
-
-    const queue = new Queue('documents', { connection });
-    queue.on('error', () => {});
-
-    try {
-      return await queue.add(name, payload);
-    } finally {
-      await queue.close().catch(() => {});
-      await connection.quit().catch(() => {});
-    }
+    return this.queue.add(name, payload).catch(() => null);
   }
 }

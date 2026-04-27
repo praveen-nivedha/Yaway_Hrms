@@ -34,6 +34,7 @@ type KioskEmployee = {
   departmentName: string | null;
   kioskReady: boolean;
   guidance: string;
+  todayStatus: 'NOT_CHECKED_IN' | 'CHECKED_IN' | 'CHECKED_OUT';
 };
 
 type KioskAttendanceResult = {
@@ -539,7 +540,7 @@ export default function KioskAttendancePage() {
                 {!cameraReady && session && !cameraError && <Spinner />}
               </div>
 
-              <div className="mt-4 overflow-hidden rounded-2xl bg-black">
+              <div className="relative mt-4 overflow-hidden rounded-2xl bg-black">
                 <video
                   ref={videoRef}
                   autoPlay
@@ -547,6 +548,72 @@ export default function KioskAttendancePage() {
                   playsInline
                   className="aspect-[4/3] w-full object-cover"
                 />
+                {cameraReady && (
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    {/* Dark vignette outside the oval */}
+                    <svg
+                      className="absolute inset-0 h-full w-full"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                    >
+                      <defs>
+                        <mask id="face-cutout">
+                          <rect width="100" height="100" fill="white" />
+                          <ellipse cx="50" cy="47" rx="28" ry="34" fill="black" />
+                        </mask>
+                      </defs>
+                      <rect
+                        width="100"
+                        height="100"
+                        fill="rgba(0,0,0,0.45)"
+                        mask="url(#face-cutout)"
+                      />
+                    </svg>
+                    {/* Animated oval border */}
+                    <svg
+                      className="absolute inset-0 h-full w-full"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                    >
+                      <ellipse
+                        cx="50"
+                        cy="47"
+                        rx="28"
+                        ry="34"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.85)"
+                        strokeWidth="0.8"
+                        strokeDasharray="4 2"
+                      >
+                        <animate
+                          attributeName="stroke-opacity"
+                          values="0.5;1;0.5"
+                          dur="2s"
+                          repeatCount="indefinite"
+                        />
+                      </ellipse>
+                    </svg>
+                    {/* Corner tick marks at oval edge */}
+                    <svg
+                      className="absolute inset-0 h-full w-full"
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                    >
+                      {/* top */}
+                      <line x1="50" y1="11" x2="50" y2="16" stroke="white" strokeWidth="1.2" strokeLinecap="round" />
+                      {/* bottom */}
+                      <line x1="50" y1="78" x2="50" y2="83" stroke="white" strokeWidth="1.2" strokeLinecap="round" />
+                      {/* left */}
+                      <line x1="21" y1="47" x2="26" y2="47" stroke="white" strokeWidth="1.2" strokeLinecap="round" />
+                      {/* right */}
+                      <line x1="74" y1="47" x2="79" y2="47" stroke="white" strokeWidth="1.2" strokeLinecap="round" />
+                    </svg>
+                    {/* Label */}
+                    <span className="absolute bottom-3 left-0 right-0 text-center text-xs font-medium text-white/80 tracking-wide">
+                      Align face inside the oval
+                    </span>
+                  </div>
+                )}
               </div>
               <canvas ref={canvasRef} className="hidden" />
             </div>
@@ -601,15 +668,22 @@ export default function KioskAttendancePage() {
                           : ''}
                       </p>
                     </div>
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-medium ${
-                        employee.kioskReady
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-amber-100 text-amber-700'
-                      }`}
-                    >
-                      {employee.kioskReady ? 'Kiosk Ready' : 'Needs HR'}
-                    </span>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <span className={`rounded-full px-3 py-1 text-xs font-medium ${
+                        employee.kioskReady ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
+                      }`}>
+                        {employee.kioskReady ? 'Kiosk Ready' : 'Needs HR'}
+                      </span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-medium ${
+                        employee.todayStatus === 'CHECKED_OUT' ? 'bg-gray-100 text-gray-600' :
+                        employee.todayStatus === 'CHECKED_IN' ? 'bg-blue-100 text-blue-700' :
+                        'bg-gray-50 text-gray-400'
+                      }`}>
+                        {employee.todayStatus === 'CHECKED_OUT' ? 'Done for today' :
+                         employee.todayStatus === 'CHECKED_IN' ? 'Checked in' :
+                         'Not checked in'}
+                      </span>
+                    </div>
                   </div>
                   <p className="mt-3 text-sm text-gray-600">{employee.guidance}</p>
                 </div>
@@ -628,9 +702,27 @@ export default function KioskAttendancePage() {
                     {lastResult.employee.firstName} {lastResult.employee.lastName}{' '}
                     ({lastResult.employee.employeeCode})
                   </p>
-                  <p className="mt-1 text-xs text-green-700">
-                    Worked time today: {formatWorkedMinutes(lastResult.attendance.workedMinutes)}
-                  </p>
+                  {lastResult.action === 'CHECK_OUT' && (
+                    <div className="mt-2 flex items-center gap-3">
+                      <p className="text-xs text-green-700">
+                        Worked: {formatWorkedMinutes(lastResult.attendance.workedMinutes)}
+                      </p>
+                      {lastResult.attendance.status && (
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          lastResult.attendance.status === 'PRESENT'
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {lastResult.attendance.status === 'HALF_DAY' ? 'Half Day' : 'Full Day'}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {lastResult.action === 'CHECK_IN' && lastResult.attendance.checkIn && (
+                    <p className="mt-1 text-xs text-green-700">
+                      Checked in at {new Date(lastResult.attendance.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -638,20 +730,37 @@ export default function KioskAttendancePage() {
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <Button
                 size="lg"
-                disabled={submitting !== null || !employee?.kioskReady || !canCaptureFace}
+                disabled={
+                  submitting !== null ||
+                  !employee?.kioskReady ||
+                  !canCaptureFace ||
+                  employee?.todayStatus === 'CHECKED_IN' ||
+                  employee?.todayStatus === 'CHECKED_OUT'
+                }
                 onClick={() => void handleAttendance('CHECK_IN')}
               >
                 {submitting === 'CHECK_IN' ? 'Checking in...' : 'Check In'}
               </Button>
               <Button
                 size="lg"
-                variant="secondary"
-                disabled={submitting !== null || !employee?.kioskReady || !canCaptureFace}
+                variant={employee?.todayStatus === 'CHECKED_IN' ? 'danger' : 'secondary'}
+                disabled={
+                  submitting !== null ||
+                  !employee?.kioskReady ||
+                  !canCaptureFace ||
+                  employee?.todayStatus === 'NOT_CHECKED_IN' ||
+                  employee?.todayStatus === 'CHECKED_OUT'
+                }
                 onClick={() => void handleAttendance('CHECK_OUT')}
               >
                 {submitting === 'CHECK_OUT' ? 'Checking out...' : 'Check Out'}
               </Button>
             </div>
+            {employee?.todayStatus === 'CHECKED_OUT' && (
+              <p className="mt-3 text-center text-xs text-gray-500">
+                Attendance already completed for today
+              </p>
+            )}
 
             <div className="mt-6 rounded-2xl bg-amber-50 p-4 text-sm text-amber-800">
               Face scan is mandatory for every kiosk action. If the employee has

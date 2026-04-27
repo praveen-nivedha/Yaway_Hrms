@@ -100,8 +100,8 @@ export class PayrollCalculationService {
     month: number,
     year: number,
   ): Promise<PayrollCalculationResult> {
-    const salary = await this.prisma.employeeSalary.findUnique({
-      where: { employeeId },
+    const salary = await this.prisma.employeeSalary.findFirst({
+      where: { employeeId, organizationId },
       include: { policy: { include: { rules: true } } },
     });
     if (!salary)
@@ -260,12 +260,12 @@ export class PayrollCalculationService {
         : OLD_REGIME_SLABS_FY2026;
     const annualTax = this.computeSlabTax(taxableIncome, slabs);
 
-    // Section 87A rebate
+    // Section 87A rebate — applies when net taxable income (after deductions) is within limit
     const rebateLimit =
       regime === TdsRegime.NEW
         ? NEW_REGIME_REBATE_LIMIT_PAISE
         : OLD_REGIME_REBATE_LIMIT_PAISE;
-    if (annualGross <= rebateLimit) return 0;
+    if (taxableIncome <= rebateLimit) return 0;
 
     // Health & Education Cess: 4%
     const cess = Math.floor((annualTax * 4) / 100);
@@ -331,18 +331,14 @@ export class PayrollCalculationService {
   }
 
   // ─── Phase 6: Public compliance helpers ──────────────────
+  // Delegate to the internal methods to ensure a single rounding implementation.
 
   calculatePF(basicPaise: number): {
     employeeContribution: number;
     employerContribution: number;
   } {
-    const PF_CAP_PAISE = 1500000; // ₹15,000
-    const pfBasis = Math.min(basicPaise, PF_CAP_PAISE);
-    const contribution = Math.round(pfBasis * 0.12);
-    return {
-      employeeContribution: contribution,
-      employerContribution: contribution,
-    };
+    const { pfEmployee, pfEmployer } = this.calculatePf(basicPaise);
+    return { employeeContribution: pfEmployee, employerContribution: pfEmployer };
   }
 
   calculateESI(grossPaise: number): {
@@ -350,18 +346,11 @@ export class PayrollCalculationService {
     employerContribution: number;
     applicable: boolean;
   } {
-    const ESI_GROSS_LIMIT_PAISE = 2100000; // ₹21,000
-    if (grossPaise > ESI_GROSS_LIMIT_PAISE) {
-      return {
-        employeeContribution: 0,
-        employerContribution: 0,
-        applicable: false,
-      };
-    }
+    const { esiEmployee, esiEmployer } = this.calculateEsi(grossPaise);
     return {
-      employeeContribution: Math.round(grossPaise * 0.0075),
-      employerContribution: Math.round(grossPaise * 0.0325),
-      applicable: true,
+      employeeContribution: esiEmployee,
+      employerContribution: esiEmployer,
+      applicable: grossPaise <= 2100000,
     };
   }
 

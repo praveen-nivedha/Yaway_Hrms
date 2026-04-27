@@ -7,8 +7,26 @@ interface AuthState {
   refreshToken: string | null;
 }
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now();
+  } catch {
+    return true;
+  }
+}
+
 const stored = localStorage.getItem('auth');
-const initial: AuthState = stored ? JSON.parse(stored) : { user: null, accessToken: null, refreshToken: null };
+let initial: AuthState = { user: null, accessToken: null, refreshToken: null };
+if (stored) {
+  const parsed: AuthState = JSON.parse(stored);
+  // Drop an expired access token so PrivateRoute redirects to login immediately.
+  // Keep the refreshToken so a silent-refresh attempt can be made if wired up.
+  if (parsed.accessToken && isTokenExpired(parsed.accessToken)) {
+    parsed.accessToken = null;
+  }
+  initial = parsed;
+}
 
 const authSlice = createSlice({
   name: 'auth',

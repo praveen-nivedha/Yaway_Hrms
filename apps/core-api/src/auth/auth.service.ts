@@ -75,9 +75,12 @@ export class AuthService {
           },
         },
       });
+      const tokenValid =
+        user?.refreshToken &&
+        (await bcrypt.compare(refreshToken, user.refreshToken));
       if (
         !user ||
-        user.refreshToken !== refreshToken ||
+        !tokenValid ||
         (user.employee && this.isOffboardedEmployeeStatus(user.employee.status))
       ) {
         throw new UnauthorizedException('Invalid refresh token');
@@ -172,9 +175,10 @@ export class AuthService {
   }
 
   private async storeRefreshToken(userId: string, token: string) {
+    const hashed = await bcrypt.hash(token, 10);
     await this.prisma.user.update({
       where: { id: userId },
-      data: { refreshToken: token },
+      data: { refreshToken: hashed },
     });
   }
 

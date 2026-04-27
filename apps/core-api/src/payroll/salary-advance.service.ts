@@ -110,8 +110,10 @@ export class SalaryAdvanceService {
       where: {
         employeeId,
         status: AdvanceStatus.APPROVED,
-        deductFromMonth: { lte: month },
-        deductFromYear: { lte: year },
+        OR: [
+          { deductFromYear: { lt: year } },
+          { deductFromYear: year, deductFromMonth: { lte: month } },
+        ],
       },
     });
 

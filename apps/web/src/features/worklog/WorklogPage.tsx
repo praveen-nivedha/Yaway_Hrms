@@ -11,6 +11,7 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
+import TaskTimer from './TaskTimer';
 import { format } from 'date-fns';
 
 export default function WorklogPage() {
@@ -104,6 +105,9 @@ export default function WorklogPage() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge label={log.status ?? 'PENDING'} variant={statusColor[log.status ?? 'PENDING']} />
+                {log.status === 'IN_PROGRESS' && log.startTime && (
+                  <TaskTimer startTime={log.startTime} />
+                )}
                 {log.status === 'PENDING' && (
                   <Button size="sm" variant="secondary" onClick={() => handleStart(log.id)}>Start</Button>
                 )}

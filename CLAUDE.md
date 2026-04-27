@@ -130,3 +130,14 @@ pnpm --filter @yaway/core-api test:e2e
 - face-service communicates via internal HTTP (`FACE_SERVICE_URL`), not via queue
 - notification-service and document-service use BullMQ workers; jobs are queued from core-api
 - Node ≥20 and pnpm ≥9 required
+
+## Security & Correctness Patterns
+
+- **RBAC on every endpoint** — `EMPLOYEE` role must never see other employees' data; `GET /employees` and `GET /expenses` require role guards; employees use `findByUserId` for self-access
+- **Employee self-lookup pattern** — `prisma.employee.findFirst({ where: { organizationId, user: { id: userId } } })`
+- **Optimistic locking for status transitions** — use `updateMany({ where: { id, status: PENDING } })` + check `count === 0`; wrap with `$transaction` alongside balance/deduction updates to prevent double-spend
+- **Prisma nullable column sort** — `orderBy: { nullableField: { sort: 'desc', nulls: 'last' } }`, not `'desc'`; plain `'desc'` sorts NULLs first in Postgres, defeating priority logic
+- **BullMQ Queue/IORedis must be module singletons** — never `new Queue()`/`new IORedis()` per-call; use `onModuleInit`/`onModuleDestroy` lifecycle hooks in the service
+- **TDS Section 87A rebate** — check against `taxableIncome` (after deductions), not `annualGross`
+- **Salary advance date filter** — month+year comparisons require `OR [{ year < }, { year == AND month <= }]`; independent `lte` on both fields produces wrong results cross-year
+- **Refresh token storage** — stored as bcrypt hash in `User.refreshToken`; verify with `bcrypt.compare`, not `===`
