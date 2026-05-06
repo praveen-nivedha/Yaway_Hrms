@@ -12,6 +12,7 @@ const mockPrisma = {
     create: jest.fn(),
   },
   employee: { findFirst: jest.fn(), findUnique: jest.fn() },
+  shiftAssignment: { findFirst: jest.fn() },
   officeNetwork: { findMany: jest.fn() },
   officeLocation: { findMany: jest.fn() },
   auditLog: { create: jest.fn() },
@@ -194,6 +195,7 @@ describe('AttendanceService', () => {
         checkIn: new Date('2026-04-08T09:00:00.000Z'),
         checkOut: new Date('2026-04-08T11:00:00.000Z'),
       });
+      mockPrisma.shiftAssignment.findFirst.mockResolvedValue(null);
       mockPrisma.auditLog.create.mockResolvedValue({});
 
       await expect(

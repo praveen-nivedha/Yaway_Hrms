@@ -1182,6 +1182,9 @@ export class AttendanceService {
     role: string,
     targetEmployeeId?: string,
   ) {
+    if (!monthStr || !/^\d{4}-\d{2}$/.test(monthStr)) {
+      throw new BadRequestException('month query param is required (format: YYYY-MM)');
+    }
     const [year, month] = monthStr.split('-').map(Number);
     const startDate = new Date(year, month - 1, 1);
     const endDate = new Date(year, month, 0);
