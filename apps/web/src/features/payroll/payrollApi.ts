@@ -46,6 +46,11 @@ export const payrollApi = api.injectEndpoints({
       transformResponse: (res: any) => res.data,
       providesTags: ['Payroll'],
     }),
+    getPayslipUrl: builder.query<{ url: string }, string>({
+      query: (id) => `/payroll/payslip/${id}/url`,
+      transformResponse: (res: any) => res.data,
+      keepUnusedDataFor: 0,
+    }),
     approvePayroll: builder.mutation<any, string>({
       query: (id) => ({ url: `/payroll/${id}/approve`, method: 'PATCH' }),
       invalidatesTags: ['Payroll'],
@@ -86,6 +91,7 @@ export const {
   useGenerateAllPayrollMutation,
   useGetPayrollsQuery,
   useGetMyPayrollsQuery,
+  useGetPayslipUrlQuery,
   useApprovePayrollMutation,
   useRequestAdvanceMutation,
   useGetMyAdvancesQuery,

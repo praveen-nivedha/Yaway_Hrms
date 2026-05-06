@@ -38,12 +38,23 @@ export default function WorklogAdminPage() {
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Date</label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="border border-gray-300 rounded-md px-3 py-2 text-sm"
-          />
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="border border-gray-300 rounded-md px-3 py-2 text-sm"
+            />
+            {date ? (
+              <button onClick={() => setDate('')} className="text-xs text-gray-500 hover:text-gray-700 underline whitespace-nowrap">
+                Show all
+              </button>
+            ) : (
+              <button onClick={() => setDate(format(new Date(), 'yyyy-MM-dd'))} className="text-xs text-gray-500 hover:text-gray-700 underline whitespace-nowrap">
+                Today only
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -63,6 +74,7 @@ export default function WorklogAdminPage() {
                   {log.description && <p className="text-sm text-gray-500 mt-0.5">{log.description}</p>}
                   <div className="flex flex-wrap gap-3 mt-1.5 text-xs text-gray-400">
                     <span>{log.taskType}</span>
+                    {!date && log.date && <span>{new Date(log.date).toLocaleDateString('en-IN')}</span>}
                     {log.projectName && <span>Project: {log.projectName}</span>}
                     {log.clientName && <span>Client: {log.clientName}</span>}
                     {log.durationMinutes != null && <span>Duration: {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m</span>}

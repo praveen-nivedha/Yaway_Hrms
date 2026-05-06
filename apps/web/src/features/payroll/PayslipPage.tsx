@@ -1,7 +1,29 @@
-import { useState } from 'react';
-import { useGetMyPayrollsQuery } from './payrollApi';
+import { useState, useEffect } from 'react';
+import { useGetMyPayrollsQuery, useGetPayslipUrlQuery } from './payrollApi';
 import Spinner from '@/components/ui/Spinner';
 import Badge from '@/components/ui/Badge';
+
+function DownloadButton({ payrollId }: { payrollId: string }) {
+  const [skip, setSkip] = useState(true);
+  const { data, isFetching } = useGetPayslipUrlQuery(payrollId, { skip });
+
+  useEffect(() => {
+    if (data?.url && !skip) {
+      window.open(data.url, '_blank', 'noopener,noreferrer');
+      setSkip(true);
+    }
+  }, [data, skip]);
+
+  return (
+    <button
+      onClick={() => setSkip(false)}
+      disabled={isFetching}
+      className="mt-4 inline-block text-sm text-[#1E3A5F] hover:underline disabled:opacity-50"
+    >
+      {isFetching ? 'Generating link...' : 'Download PDF'}
+    </button>
+  );
+}
 
 export default function PayslipPage() {
   const { data: payrolls, isLoading } = useGetMyPayrollsQuery();
@@ -69,12 +91,7 @@ export default function PayslipPage() {
                 <span className="text-xl font-bold text-[#1E3A5F]">₹{((selected.netSalary ?? 0) / 100).toLocaleString('en-IN')}</span>
               </div>
 
-              {selected.payslipUrl && (
-                <a href={selected.payslipUrl} target="_blank" rel="noopener noreferrer"
-                  className="mt-4 inline-block text-sm text-[#1E3A5F] hover:underline">
-                  Download PDF
-                </a>
-              )}
+              {selected.payslipUrl && <DownloadButton payrollId={selected.id} />}
             </div>
           )}
         </>

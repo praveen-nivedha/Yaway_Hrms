@@ -5,19 +5,20 @@
 1. **Install required tools:**
    - Node.js ≥ 20
    - pnpm ≥ 9
-   - Docker Desktop
+   - Docker Desktop (only needed for Redis — no local PostgreSQL required)
 
 2. **Install dependencies** (from repo root):
    ```bash
    pnpm install
    ```
 
-3. **Create `.env` file** (from repo root):
-   ```bash
-   cp .env.example .env
-   ```
-   Open `.env` and set values for `JWT_SECRET` and `JWT_REFRESH_SECRET` (any long random strings).
-   The database and Redis defaults work as-is for local development.
+3. **Environment file** — `.env` is already configured at the repo root with:
+   - Supabase PostgreSQL (cloud DB — no local Postgres needed)
+   - Supabase Storage (payslip PDF uploads)
+   - Gmail SMTP (email notifications)
+   - Redis (local via Docker)
+
+   > Do **not** delete or overwrite `.env` — it is gitignored and contains live credentials.
 
 ---
 
@@ -25,14 +26,14 @@
 
 Open **3 separate terminals:**
 
-### Terminal 1 — Infrastructure (Docker)
+### Terminal 1 — Redis (Docker)
 
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS"
-docker compose up postgres redis -d
+docker compose up redis -d
 ```
 
-Wait until both containers show `healthy`. Takes ~10 seconds.
+> Only Redis is needed locally. PostgreSQL runs on Supabase cloud.
 
 ### Terminal 2 — Backend API
 
@@ -58,85 +59,94 @@ App is live at **http://localhost:5173**
 
 ---
 
-## First Run Only
+## First Run Only (Fresh Clone or DB Wipe)
 
-After the API is started (Terminal 2), run these **once** — after a fresh clone or database wipe:
+> **Skip this section** if your database is already hosted on a cloud platform (Supabase, Railway, Neon, etc.)
+> and was previously seeded. The schema and data persist in the cloud — nothing to run on every clone.
+
+Only run these if you reset the database or are setting up a brand new one:
 
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS/apps/core-api"
-pnpm db:migrate    # applies all schema migrations
-pnpm db:seed       # creates the admin user and organization
+pnpm db:push     # push schema to Supabase (use this instead of db:migrate)
+pnpm db:seed     # creates admin user and organization
 ```
 
-> **Note:** If `db:migrate` fails with an advisory lock error, use this instead:
-> ```bash
-> pnpm exec prisma db push
-> ```
+> **Why `db:push` instead of `db:migrate`?**
+> Prisma migrations use PostgreSQL advisory locks which time out on the Supabase session pooler.
+> `db:push` syncs the schema directly without locks and works reliably.
 
 ---
 
 ## Login
 
-| Field    | Value                   |
-|----------|-------------------------|
-| URL      | http://localhost:5173   |
-| Email    | admin@yaway.tech        |
-| Password | Admin@123               |
+| Field    | Value                 |
+|----------|-----------------------|
+| URL      | http://localhost:5173 |
+| Email    | admin@yaway.tech      |
+| Password | Admin@123             |
 
 ---
 
 ## Optional Services
 
-These are only needed for email notifications, PDF generation, and face recognition:
+Only needed for email notifications, PDF payslips, and face recognition:
 
-### Notification Service (email via BullMQ)
+### Notification Service (email notifications)
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS/apps/notification-service"
 pnpm dev
 ```
 
-### Document Service (PDF generation)
+### Document Service (payslip PDF generation)
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS/apps/document-service"
 pnpm dev
 ```
 
-### Face Service (attendance face recognition)
+### Face Service (kiosk face recognition)
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS"
 pnpm dev:face
 ```
 
-The command above starts face-service on `http://localhost:8000` in stable mode.
-
-If you install Python dependencies for the first time, run:
+First time only — install Python dependencies:
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS/apps/face-service"
 pip install -r requirements.txt
 ```
 
-Avoid `uvicorn main:app --reload` on Windows if you see `WinError 5` and repeated multiprocessing errors; that keeps the service unavailable to the API/frontend.
+> On Windows: avoid `uvicorn --reload` if you see `WinError 5`. Use `pnpm dev:face` from the root instead.
+
+---
+
+## External Services (Already Configured)
+
+| Service           | Provider       | Purpose                        |
+|-------------------|----------------|--------------------------------|
+| PostgreSQL DB     | Supabase cloud | All application data           |
+| File Storage      | Supabase cloud | Payslip PDF uploads/downloads  |
+| Email (SMTP)      | Gmail          | Notifications (payslip, leave) |
+| Redis             | Docker (local) | BullMQ job queues              |
 
 ---
 
 ## Stop Everything
 
 ```bash
-# Stop Docker containers
-cd "S:/Yaway Projects/yaway-HRMS"
+# Stop Redis
 docker compose down
 ```
 
-Stop the API and frontend servers with `Ctrl+C` in each terminal.
+Stop the API and frontend with `Ctrl+C` in each terminal.
 
 ---
 
 ## Port Reference
 
-| Service              | Port  |
-|----------------------|-------|
-| Frontend (web)       | 5173  |
-| Backend API          | 3000  |
-| Face Service         | 8000  |
-| PostgreSQL           | 5432  |
-| Redis                | 6379  |
+| Service         | Port |
+|-----------------|------|
+| Frontend (web)  | 5173 |
+| Backend API     | 3000 |
+| Face Service    | 8000 |
+| Redis           | 6379 |

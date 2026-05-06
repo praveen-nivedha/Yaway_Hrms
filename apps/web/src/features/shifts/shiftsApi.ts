@@ -11,6 +11,10 @@ export const shiftsApi = api.injectEndpoints({
       query: (body) => ({ url: '/shifts/types', method: 'POST', body }),
       invalidatesTags: ['Shift'],
     }),
+    updateShiftType: builder.mutation<any, { id: string; data: any }>({
+      query: ({ id, data }) => ({ url: `/shifts/types/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: ['Shift'],
+    }),
     deleteShiftType: builder.mutation<void, string>({
       query: (id) => ({ url: `/shifts/types/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Shift'],
@@ -34,6 +38,7 @@ export const shiftsApi = api.injectEndpoints({
 export const {
   useGetShiftTypesQuery,
   useCreateShiftTypeMutation,
+  useUpdateShiftTypeMutation,
   useDeleteShiftTypeMutation,
   useGetAssignmentsQuery,
   useCreateAssignmentMutation,

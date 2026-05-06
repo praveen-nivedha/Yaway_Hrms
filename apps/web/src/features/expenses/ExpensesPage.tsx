@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import {
   useGetExpensesQuery,
   useCreateExpenseMutation,
+  useDeleteExpenseMutation,
   useApproveExpenseMutation,
   useRejectExpenseMutation,
   useReimburseExpenseMutation,
@@ -23,6 +24,7 @@ export default function ExpensesPage() {
   const [showForm, setShowForm] = useState(false);
   const { data: expenses, isLoading } = useGetExpensesQuery({ status: statusFilter || undefined });
   const [createExpense, { isLoading: submitting }] = useCreateExpenseMutation();
+  const [deleteExpense] = useDeleteExpenseMutation();
   const [approveExpense] = useApproveExpenseMutation();
   const [rejectExpense] = useRejectExpenseMutation();
   const [reimburseExpense] = useReimburseExpenseMutation();
@@ -57,6 +59,11 @@ export default function ExpensesPage() {
     try { await reimburseExpense(id).unwrap(); toast.success('Expense reimbursed'); } catch { toast.error('Failed'); }
   };
 
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this expense?')) return;
+    try { await deleteExpense(id).unwrap(); toast.success('Expense deleted'); } catch { toast.error('Failed to delete'); }
+  };
+
   const handleExport = async () => {
     const params = statusFilter ? `?status=${statusFilter}` : '';
     const res = await fetch(`/api/expenses/export/csv${params}`, {
@@ -83,7 +90,7 @@ export default function ExpensesPage() {
     { key: 'description', header: 'Description' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
     {
-      key: 'actions', header: '', render: (r: any) => (canApproveExpenses || canManagePayroll) ? (
+      key: 'actions', header: '', render: (r: any) => (
         <div className="flex gap-2">
           {r.status === 'PENDING' && canApproveExpenses && (
             <>
@@ -94,8 +101,11 @@ export default function ExpensesPage() {
           {r.status === 'APPROVED' && canManagePayroll && (
             <Button size="sm" variant="secondary" onClick={() => handleReimburse(r.id)}>Reimburse</Button>
           )}
+          {r.status === 'PENDING' && (
+            <Button size="sm" variant="danger" onClick={() => handleDelete(r.id)}>Delete</Button>
+          )}
         </div>
-      ) : null,
+      ),
     },
   ];
 

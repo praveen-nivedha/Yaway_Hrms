@@ -7,13 +7,16 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreatePayrollPolicyDto } from './dto/create-payroll-policy.dto';
 import { SetEmployeeSalaryDto } from './dto/set-employee-salary.dto';
 import { PayrollCalculationService } from './payroll-calculation.service';
-import { PayrollStatus, EmployeeStatus } from '@prisma/client';
+import { DocumentsService } from '../documents/documents.service';
+import { PayrollStatus, EmployeeStatus, RuleType } from '@prisma/client';
+import { createPayslipSignedUrl } from '../common/supabase.helper';
 
 @Injectable()
 export class PayrollService {
   constructor(
     private prisma: PrismaService,
     private calculationService: PayrollCalculationService,
+    private documentsService: DocumentsService,
   ) {}
 
   // --- PayrollPolicy CRUD ---
@@ -281,6 +284,22 @@ export class PayrollService {
     });
   }
 
+  async getPayslipUrl(payrollId: string, userId: string, organizationId: string) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+    });
+    if (!employee) throw new NotFoundException('No employee profile found');
+
+    const payroll = await this.prisma.generatedPayroll.findFirst({
+      where: { id: payrollId, employeeId: employee.id, organizationId },
+    });
+    if (!payroll) throw new NotFoundException('Payroll record not found');
+    if (!payroll.payslipUrl) throw new NotFoundException('Payslip not yet generated');
+
+    const url = await createPayslipSignedUrl(payroll.payslipUrl);
+    return { url };
+  }
+
   async getAllGeneratedPayrolls(
     organizationId: string,
     month?: number,
@@ -309,10 +328,64 @@ export class PayrollService {
     if (payroll.status !== PayrollStatus.DRAFT) {
       throw new BadRequestException('Only DRAFT payrolls can be approved');
     }
-    return this.prisma.generatedPayroll.update({
+
+    const approved = await this.prisma.generatedPayroll.update({
       where: { id },
       data: { status: PayrollStatus.APPROVED },
+      include: {
+        breakdowns: true,
+        employee: {
+          select: {
+            firstName: true,
+            lastName: true,
+            employeeCode: true,
+            panNumber: true,
+            bankAccountNo: true,
+            department: { select: { name: true } },
+          },
+        },
+      },
     });
+
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { name: true },
+    });
+
+    const MONTH_NAMES = ['', 'January', 'February', 'March', 'April', 'May',
+      'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    const allowances = approved.breakdowns.filter(b => b.ruleType === RuleType.ALLOWANCE);
+    const deductions = approved.breakdowns.filter(b => b.ruleType === RuleType.DEDUCTION);
+    const maxRows = Math.max(allowances.length, deductions.length, 1);
+
+    const earningsRows = Array.from({ length: maxRows }, (_, i) => ({
+      earningLabel: allowances[i]?.ruleName ?? '',
+      earningAmount: allowances[i] ? formatRupees(allowances[i].amount) : '',
+      deductionLabel: deductions[i]?.ruleName ?? '',
+      deductionAmount: deductions[i] ? formatRupees(deductions[i].amount) : '',
+    }));
+
+    const totalEarnings = allowances.reduce((s, b) => s + b.amount, 0);
+    const totalDeductions = deductions.reduce((s, b) => s + b.amount, 0);
+
+    void this.documentsService.generatePayslip(id, organizationId, {
+      orgName: org?.name ?? '',
+      employeeName: `${approved.employee.firstName} ${approved.employee.lastName}`,
+      employeeCode: approved.employee.employeeCode,
+      department: approved.employee.department?.name ?? '',
+      pan: approved.employee.panNumber ?? undefined,
+      bankAccount: approved.employee.bankAccountNo ?? undefined,
+      month: MONTH_NAMES[approved.periodMonth],
+      year: approved.periodYear,
+      earningsRows,
+      totalEarnings: formatRupees(totalEarnings),
+      totalDeductions: formatRupees(totalDeductions),
+      netPay: formatRupees(approved.netSalary),
+      netPayWords: rupeesInWords(Math.round(approved.netSalary / 100)),
+    });
+
+    return approved;
   }
 
   private async assertPayrollGenerationAllowed(
@@ -340,4 +413,27 @@ export class PayrollService {
       );
     }
   }
+}
+
+function formatRupees(paise: number): string {
+  return '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function rupeesInWords(rupees: number): string {
+  if (rupees === 0) return 'Zero Rupees Only';
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  function words(n: number): string {
+    if (n === 0) return '';
+    if (n < 20) return ones[n] + ' ';
+    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '') + ' ';
+    if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred ' + words(n % 100);
+    if (n < 100000) return words(Math.floor(n / 1000)) + 'Thousand ' + words(n % 1000);
+    if (n < 10000000) return words(Math.floor(n / 100000)) + 'Lakh ' + words(n % 100000);
+    return words(Math.floor(n / 10000000)) + 'Crore ' + words(n % 10000000);
+  }
+
+  return words(rupees).trim() + ' Rupees Only';
 }

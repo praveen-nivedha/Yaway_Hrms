@@ -87,6 +87,11 @@ export class PayrollController {
     );
   }
 
+  @Get('payslip/:id/url')
+  getPayslipUrl(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.payrollService.getPayslipUrl(id, req.user.id, req.user.organizationId);
+  }
+
   // --- All generated payrolls ---
 
   @Get('generated')

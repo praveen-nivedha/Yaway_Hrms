@@ -42,7 +42,7 @@ function getCurrentPosition(): Promise<{ lat: number; lng: number }> {
 export default function FaceScanPage() {
   const { user } = useAuth();
   const employeeId = user?.employeeId ?? '';
-  const [month] = useState(format(new Date(), 'yyyy-MM'));
+  const [month, setMonth] = useState(format(new Date(), 'yyyy-MM'));
   const [acquiringGps, setAcquiringGps] = useState(false);
   const [checkIn, { isLoading: checkingIn }] = useCheckInMutation();
   const [checkOut, { isLoading: checkingOut }] = useCheckOutMutation();
@@ -233,7 +233,15 @@ export default function FaceScanPage() {
       </div>
 
       <section>
-        <h2 className="mb-3 text-base font-semibold text-gray-700">This Month</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-base font-semibold text-gray-700">Attendance History</h2>
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+          />
+        </div>
         {loadingHistory ? <Spinner /> : <Table columns={columns} data={attendance ?? []} />}
       </section>
     </div>

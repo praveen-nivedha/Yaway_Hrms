@@ -3,7 +3,7 @@ import * as Handlebars from 'handlebars';
 import * as fs from 'fs';
 import * as path from 'path';
 import axios from 'axios';
-import { uploadPdf } from '../storage';
+import { uploadPdf, createSignedUrl } from '../storage';
 
 export interface PayslipJobData {
   type: 'PAYSLIP';
@@ -43,13 +43,14 @@ export async function generatePayslip(jobData: PayslipJobData): Promise<void> {
   await browser.close();
 
   const filename = `payslips/${jobData.organizationId}/${jobData.payrollId}.pdf`;
-  const signedUrl = await uploadPdf(Buffer.from(pdfBuffer), filename);
+  const storagePath = await uploadPdf(Buffer.from(pdfBuffer), filename);
+  const notificationUrl = await createSignedUrl(storagePath, 60 * 60 * 24 * 7); // 7-day URL for email
 
   const coreApiUrl = process.env.CORE_API_URL ?? 'http://localhost:3000';
   const secret = process.env.INTERNAL_SECRET ?? '';
   await axios.patch(
     `${coreApiUrl}/api/documents/payslip-url/${jobData.payrollId}`,
-    { url: signedUrl },
+    { storagePath, notificationUrl },
     { headers: { 'X-Internal-Secret': secret } },
   );
 }

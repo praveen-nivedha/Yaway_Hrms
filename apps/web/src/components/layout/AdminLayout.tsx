@@ -37,6 +37,7 @@ const CorrectionPage = lazy(() => import('@/features/attendance/CorrectionPage')
 const AuditLogPage = lazy(() => import('@/features/audit/AuditLogPage'));
 const WorklogAdminPage = lazy(() => import('@/features/worklog/WorklogAdminPage'));
 const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
+const NotificationLogsPage = lazy(() => import('@/features/notifications/NotificationLogsPage'));
 
 function RoleRoute({ children, roles }: { children: ReactNode; roles: string[] }) {
   const { user } = useAuth();
@@ -127,6 +128,14 @@ export default function AdminLayout() {
               <Route path="announcements" element={<AnnouncementsPage />} />
               <Route path="worklog" element={<WorklogAdminPage />} />
               <Route path="notifications" element={<NotificationsPage />} />
+              <Route
+                path="notification-logs"
+                element={(
+                  <RoleRoute roles={['SUPER_ADMIN', 'HR_ADMIN']}>
+                    <NotificationLogsPage />
+                  </RoleRoute>
+                )}
+              />
               <Route
                 path="audit-log"
                 element={(

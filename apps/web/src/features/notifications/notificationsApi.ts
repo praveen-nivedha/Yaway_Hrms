@@ -8,6 +8,17 @@ export interface InAppNotification {
   createdAt: string;
 }
 
+export interface NotificationLog {
+  id: string;
+  event: string;
+  channel: string;
+  status: string;
+  error?: string;
+  sentAt?: string;
+  createdAt: string;
+  employeeId?: string;
+}
+
 export const notificationsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getInbox: builder.query<{ notifications: InAppNotification[]; unreadCount: number }, void>({
@@ -23,6 +34,11 @@ export const notificationsApi = api.injectEndpoints({
       query: () => ({ url: '/notifications/read-all', method: 'PATCH' }),
       invalidatesTags: ['Notifications'],
     }),
+    getNotificationLogs: builder.query<NotificationLog[], void>({
+      query: () => '/notifications/log',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Notifications'],
+    }),
   }),
 });
 
@@ -30,4 +46,5 @@ export const {
   useGetInboxQuery,
   useMarkNotificationReadMutation,
   useMarkAllNotificationsReadMutation,
+  useGetNotificationLogsQuery,
 } = notificationsApi;

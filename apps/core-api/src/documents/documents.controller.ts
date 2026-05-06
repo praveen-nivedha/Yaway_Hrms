@@ -21,7 +21,7 @@ export class DocumentsController {
   @Patch('payslip-url/:payrollId')
   async updatePayslipUrl(
     @Param('payrollId') payrollId: string,
-    @Body() body: { url: string },
+    @Body() body: { storagePath: string; notificationUrl: string },
     @Headers('x-internal-secret') secret: string,
   ) {
     if (secret !== this.config.get('INTERNAL_SECRET')) {
@@ -29,7 +29,7 @@ export class DocumentsController {
     }
     const payroll = await this.prisma.generatedPayroll.update({
       where: { id: payrollId },
-      data: { payslipUrl: body.url },
+      data: { payslipUrl: body.storagePath },
       include: { employee: { include: { user: true } } },
     });
 
@@ -50,7 +50,7 @@ export class DocumentsController {
           ).toLocaleString('en-IN', { month: 'long' }),
           year: payroll.periodYear,
           netPay: (payroll.netSalary / 100).toLocaleString('en-IN'),
-          payslipUrl: body.url,
+          payslipUrl: body.notificationUrl,
         },
       )
       .catch(() => {});

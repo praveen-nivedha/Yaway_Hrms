@@ -42,6 +42,16 @@ export class AuditLogController {
       this.prisma.auditLog.count({ where }),
     ]);
 
-    return { logs, total, page: parseInt(page, 10) };
+    const userIds = [...new Set(logs.map((l) => l.userId).filter(Boolean))];
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, email: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u.email]));
+    const enrichedLogs = logs.map((l) => ({ ...l, userEmail: userMap.get(l.userId) ?? null }));
+
+    return { logs: enrichedLogs, total, page: parseInt(page, 10) };
   }
 }

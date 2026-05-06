@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import {
   useGetShiftTypesQuery,
   useCreateShiftTypeMutation,
+  useUpdateShiftTypeMutation,
   useDeleteShiftTypeMutation,
   useGetAssignmentsQuery,
   useCreateAssignmentMutation,
@@ -24,17 +25,20 @@ export default function ShiftsPage() {
   const { isHrAdmin, isAdmin } = useAuth();
   const [tab, setTab] = useState<Tab>('types');
   const [createTypeModal, setCreateTypeModal] = useState(false);
+  const [editType, setEditType] = useState<any | null>(null);
   const [createAssignModal, setCreateAssignModal] = useState(false);
 
   const { data: types, isLoading: loadingTypes } = useGetShiftTypesQuery();
   const { data: assignments, isLoading: loadingAssignments } = useGetAssignmentsQuery();
   const { data: employees } = useGetEmployeesQuery({});
   const [createShiftType, { isLoading: creatingType }] = useCreateShiftTypeMutation();
+  const [updateShiftType, { isLoading: updatingType }] = useUpdateShiftTypeMutation();
   const [deleteShiftType] = useDeleteShiftTypeMutation();
   const [createAssignment, { isLoading: creatingAssign }] = useCreateAssignmentMutation();
   const [deleteAssignment] = useDeleteAssignmentMutation();
 
   const typeForm = useForm({ defaultValues: { name: '', startTime: '', endTime: '', totalHours: 8 } });
+  const editTypeForm = useForm({ defaultValues: { name: '', startTime: '', endTime: '', totalHours: 8 } });
   const assignForm = useForm({ defaultValues: { employeeId: '', shiftTypeId: '', effectiveFrom: '' } });
 
   const onCreateType = async (data: any) => {
@@ -45,6 +49,21 @@ export default function ShiftsPage() {
       typeForm.reset();
     } catch {
       toast.error('Failed to create shift type');
+    }
+  };
+
+  const openEditType = (t: any) => {
+    editTypeForm.reset({ name: t.name, startTime: t.startTime, endTime: t.endTime, totalHours: t.totalHours });
+    setEditType(t);
+  };
+
+  const onEditType = async (data: any) => {
+    try {
+      await updateShiftType({ id: editType.id, data }).unwrap();
+      toast.success('Shift type updated');
+      setEditType(null);
+    } catch {
+      toast.error('Failed to update shift type');
     }
   };
 
@@ -86,7 +105,10 @@ export default function ShiftsPage() {
     { key: 'totalHours', header: 'Total Hours' },
     {
       key: 'actions', header: '', render: (r: any) => isHrAdmin ? (
-        <Button size="sm" variant="danger" onClick={() => handleDeleteType(r.id, r.name)}>Delete</Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={() => openEditType(r)}>Edit</Button>
+          <Button size="sm" variant="danger" onClick={() => handleDeleteType(r.id, r.name)}>Delete</Button>
+        </div>
       ) : null,
     },
   ];
@@ -136,6 +158,19 @@ export default function ShiftsPage() {
           <Input label="Start Time (HH:MM)" {...typeForm.register('startTime')} placeholder="09:00" />
           <Input label="End Time (HH:MM)" {...typeForm.register('endTime')} placeholder="18:00" />
           <Input label="Total Hours" type="number" {...typeForm.register('totalHours', { valueAsNumber: true })} />
+        </form>
+      </Modal>
+
+      <Modal open={!!editType} onClose={() => setEditType(null)} title="Edit Shift Type"
+        footer={<>
+          <Button variant="secondary" onClick={() => setEditType(null)}>Cancel</Button>
+          <Button onClick={editTypeForm.handleSubmit(onEditType)} disabled={updatingType}>Save</Button>
+        </>}>
+        <form className="space-y-3">
+          <Input label="Name" {...editTypeForm.register('name')} />
+          <Input label="Start Time (HH:MM)" {...editTypeForm.register('startTime')} placeholder="09:00" />
+          <Input label="End Time (HH:MM)" {...editTypeForm.register('endTime')} placeholder="18:00" />
+          <Input label="Total Hours" type="number" {...editTypeForm.register('totalHours', { valueAsNumber: true })} />
         </form>
       </Modal>
 

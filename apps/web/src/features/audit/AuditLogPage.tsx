@@ -89,7 +89,7 @@ export default function AuditLogPage() {
                         <td className="px-4 py-3 whitespace-nowrap text-gray-500">
                           {new Date(log.createdAt).toLocaleString('en-IN')}
                         </td>
-                        <td className="px-4 py-3">{log.user?.email ?? log.userId ?? '—'}</td>
+                        <td className="px-4 py-3">{log.userEmail ?? log.userId ?? '—'}</td>
                         <td className="px-4 py-3">
                           <span className={`px-2 py-0.5 rounded text-xs font-medium ${actionColor[log.action] ?? 'text-gray-700 bg-gray-100'}`}>
                             {log.action}

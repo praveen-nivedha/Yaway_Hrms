@@ -31,6 +31,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Worklog', path: '/worklog', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'WL' },
   { label: 'Announcements', path: '/announcements', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'AN' },
   { label: 'Notifications', path: '/notifications', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], icon: 'NF' },
+  { label: 'Notification Logs', path: '/notification-logs', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'NL' },
   { label: 'Audit Log', path: '/audit-log', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'AL' },
   { label: 'Settings', path: '/settings', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'ST' },
 ];

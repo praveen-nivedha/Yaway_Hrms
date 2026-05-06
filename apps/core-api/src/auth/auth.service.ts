@@ -56,6 +56,8 @@ export class AuthService {
         email: user.email,
         role: user.role,
         organizationId: user.organizationId,
+        employeeId: user.employeeId ?? undefined,
+        isActive: user.isActive,
       },
     };
   }

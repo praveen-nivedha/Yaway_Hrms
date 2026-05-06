@@ -19,6 +19,10 @@ export const worklogApi = api.injectEndpoints({
       query: (id) => ({ url: `/worklog/${id}/complete`, method: 'PATCH' }),
       invalidatesTags: ['Worklog'],
     }),
+    updateWorklog: builder.mutation<any, { id: string; data: any }>({
+      query: ({ id, data }) => ({ url: `/worklog/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: ['Worklog'],
+    }),
     deleteWorklog: builder.mutation<void, string>({
       query: (id) => ({ url: `/worklog/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Worklog'],
@@ -29,6 +33,7 @@ export const worklogApi = api.injectEndpoints({
 export const {
   useGetWorklogsQuery,
   useCreateWorklogMutation,
+  useUpdateWorklogMutation,
   useStartWorklogMutation,
   useCompleteWorklogMutation,
   useDeleteWorklogMutation,

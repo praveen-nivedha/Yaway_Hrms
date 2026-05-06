@@ -13,23 +13,26 @@ const attendanceSettingsApi = api.injectEndpoints({
   endpoints: (b) => ({
     getNetworks: b.query<any[], void>({ query: () => '/attendance/networks', transformResponse: (r: any) => r.data, providesTags: ['Attendance'] }),
     createNetwork: b.mutation<any, any>({ query: (body) => ({ url: '/attendance/networks', method: 'POST', body }), invalidatesTags: ['Attendance'] }),
+    updateNetwork: b.mutation<any, { id: string; data: any }>({ query: ({ id, data }) => ({ url: `/attendance/networks/${id}`, method: 'PATCH', body: data }), invalidatesTags: ['Attendance'] }),
     deleteNetwork: b.mutation<any, string>({ query: (id) => ({ url: `/attendance/networks/${id}`, method: 'DELETE' }), invalidatesTags: ['Attendance'] }),
 
     getLocations: b.query<any[], void>({ query: () => '/attendance/locations', transformResponse: (r: any) => r.data, providesTags: ['Attendance'] }),
     createLocation: b.mutation<any, any>({ query: (body) => ({ url: '/attendance/locations', method: 'POST', body }), invalidatesTags: ['Attendance'] }),
+    updateLocation: b.mutation<any, { id: string; data: any }>({ query: ({ id, data }) => ({ url: `/attendance/locations/${id}`, method: 'PATCH', body: data }), invalidatesTags: ['Attendance'] }),
     deleteLocation: b.mutation<any, string>({ query: (id) => ({ url: `/attendance/locations/${id}`, method: 'DELETE' }), invalidatesTags: ['Attendance'] }),
 
     getKiosks: b.query<any[], void>({ query: () => '/attendance/kiosks', transformResponse: (r: any) => r.data, providesTags: ['Attendance'] }),
     createKiosk: b.mutation<any, any>({ query: (body) => ({ url: '/attendance/kiosks', method: 'POST', body }), invalidatesTags: ['Attendance'] }),
+    updateKiosk: b.mutation<any, { id: string; data: any }>({ query: ({ id, data }) => ({ url: `/attendance/kiosks/${id}`, method: 'PATCH', body: data }), invalidatesTags: ['Attendance'] }),
     deleteKiosk: b.mutation<any, string>({ query: (id) => ({ url: `/attendance/kiosks/${id}`, method: 'DELETE' }), invalidatesTags: ['Attendance'] }),
   }),
   overrideExisting: false,
 });
 
 const {
-  useGetNetworksQuery, useCreateNetworkMutation, useDeleteNetworkMutation,
-  useGetLocationsQuery, useCreateLocationMutation, useDeleteLocationMutation,
-  useGetKiosksQuery, useCreateKioskMutation, useDeleteKioskMutation,
+  useGetNetworksQuery, useCreateNetworkMutation, useUpdateNetworkMutation, useDeleteNetworkMutation,
+  useGetLocationsQuery, useCreateLocationMutation, useUpdateLocationMutation, useDeleteLocationMutation,
+  useGetKiosksQuery, useCreateKioskMutation, useUpdateKioskMutation, useDeleteKioskMutation,
 } = attendanceSettingsApi;
 
 type Tab = 'networks' | 'locations' | 'kiosks';
@@ -37,10 +40,13 @@ type Tab = 'networks' | 'locations' | 'kiosks';
 // ── IP Networks Tab ───────────────────────────────────────
 function NetworksTab() {
   const [modal, setModal] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
   const { data: networks, isLoading } = useGetNetworksQuery();
   const [createNetwork, { isLoading: creating }] = useCreateNetworkMutation();
+  const [updateNetwork, { isLoading: updating }] = useUpdateNetworkMutation();
   const [deleteNetwork] = useDeleteNetworkMutation();
   const form = useForm({ defaultValues: { label: '', ipRangeStart: '', ipRangeEnd: '' } });
+  const editForm = useForm({ defaultValues: { label: '', ipRangeStart: '', ipRangeEnd: '' } });
 
   const onSubmit = async (data: any) => {
     try {
@@ -53,13 +59,31 @@ function NetworksTab() {
     }
   };
 
+  const openEdit = (item: any) => {
+    editForm.reset({ label: item.label, ipRangeStart: item.ipRangeStart, ipRangeEnd: item.ipRangeEnd });
+    setEditItem(item);
+  };
+
+  const onEdit = async (data: any) => {
+    try {
+      await updateNetwork({ id: editItem.id, data }).unwrap();
+      toast.success('Network updated');
+      setEditItem(null);
+    } catch (err: any) {
+      toast.error(err?.data?.message ?? 'Failed to update network');
+    }
+  };
+
   const columns = [
     { key: 'label', header: 'Label' },
     { key: 'ipRangeStart', header: 'IP Range Start' },
     { key: 'ipRangeEnd', header: 'IP Range End' },
     { key: 'isActive', header: 'Active', render: (r: any) => r.isActive ? 'Yes' : 'No' },
     { key: 'actions', header: '', render: (r: any) => (
-      <Button size="sm" variant="danger" onClick={() => deleteNetwork(r.id)}>Remove</Button>
+      <div className="flex gap-2">
+        <Button size="sm" variant="secondary" onClick={() => openEdit(r)}>Edit</Button>
+        <Button size="sm" variant="danger" onClick={() => deleteNetwork(r.id)}>Remove</Button>
+      </div>
     )},
   ];
 
@@ -83,6 +107,18 @@ function NetworksTab() {
           <p className="text-xs text-gray-400">For a single IP, set start and end to the same address.</p>
         </form>
       </Modal>
+
+      <Modal open={!!editItem} onClose={() => setEditItem(null)} title="Edit Office Network"
+        footer={<>
+          <Button variant="secondary" onClick={() => setEditItem(null)}>Cancel</Button>
+          <Button onClick={editForm.handleSubmit(onEdit)} disabled={updating}>Save</Button>
+        </>}>
+        <form className="space-y-3">
+          <Input label="Label" {...editForm.register('label')} />
+          <Input label="IP Range Start" {...editForm.register('ipRangeStart')} placeholder="192.168.1.1" />
+          <Input label="IP Range End" {...editForm.register('ipRangeEnd')} placeholder="192.168.1.254" />
+        </form>
+      </Modal>
     </div>
   );
 }
@@ -90,10 +126,13 @@ function NetworksTab() {
 // ── Geo-Fence Locations Tab ───────────────────────────────
 function LocationsTab() {
   const [modal, setModal] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
   const { data: locations, isLoading } = useGetLocationsQuery();
   const [createLocation, { isLoading: creating }] = useCreateLocationMutation();
+  const [updateLocation, { isLoading: updating }] = useUpdateLocationMutation();
   const [deleteLocation] = useDeleteLocationMutation();
   const form = useForm({ defaultValues: { label: '', latitude: '', longitude: '', radiusMeters: 100 } });
+  const editForm = useForm({ defaultValues: { label: '', latitude: '', longitude: '', radiusMeters: 100 } });
 
   const onSubmit = async (data: any) => {
     try {
@@ -112,6 +151,21 @@ function LocationsTab() {
     }
   };
 
+  const openEdit = (item: any) => {
+    editForm.reset({ label: item.label, latitude: String(item.latitude), longitude: String(item.longitude), radiusMeters: item.radiusMeters });
+    setEditItem(item);
+  };
+
+  const onEdit = async (data: any) => {
+    try {
+      await updateLocation({ id: editItem.id, data: { ...data, latitude: parseFloat(data.latitude), longitude: parseFloat(data.longitude), radiusMeters: Number(data.radiusMeters) } }).unwrap();
+      toast.success('Location updated');
+      setEditItem(null);
+    } catch (err: any) {
+      toast.error(err?.data?.message ?? 'Failed to update location');
+    }
+  };
+
   const columns = [
     { key: 'label', header: 'Label' },
     { key: 'latitude', header: 'Latitude' },
@@ -119,7 +173,10 @@ function LocationsTab() {
     { key: 'radiusMeters', header: 'Radius (m)' },
     { key: 'isActive', header: 'Active', render: (r: any) => r.isActive ? 'Yes' : 'No' },
     { key: 'actions', header: '', render: (r: any) => (
-      <Button size="sm" variant="danger" onClick={() => deleteLocation(r.id)}>Remove</Button>
+      <div className="flex gap-2">
+        <Button size="sm" variant="secondary" onClick={() => openEdit(r)}>Edit</Button>
+        <Button size="sm" variant="danger" onClick={() => deleteLocation(r.id)}>Remove</Button>
+      </div>
     )},
   ];
 
@@ -146,6 +203,21 @@ function LocationsTab() {
           <p className="text-xs text-gray-400">Tip: Open Google Maps, right-click your office → copy coordinates.</p>
         </form>
       </Modal>
+
+      <Modal open={!!editItem} onClose={() => setEditItem(null)} title="Edit Geo-Fence Location"
+        footer={<>
+          <Button variant="secondary" onClick={() => setEditItem(null)}>Cancel</Button>
+          <Button onClick={editForm.handleSubmit(onEdit)} disabled={updating}>Save</Button>
+        </>}>
+        <form className="space-y-3">
+          <Input label="Label" {...editForm.register('label')} />
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Latitude" {...editForm.register('latitude')} placeholder="12.9716" />
+            <Input label="Longitude" {...editForm.register('longitude')} placeholder="77.5946" />
+          </div>
+          <Input label="Radius (meters)" type="number" {...editForm.register('radiusMeters', { valueAsNumber: true })} />
+        </form>
+      </Modal>
     </div>
   );
 }
@@ -153,10 +225,13 @@ function LocationsTab() {
 // ── Kiosk Devices Tab ─────────────────────────────────────
 function KiosksTab() {
   const [modal, setModal] = useState(false);
+  const [editItem, setEditItem] = useState<any | null>(null);
   const { data: kiosks, isLoading } = useGetKiosksQuery();
   const [createKiosk, { isLoading: creating }] = useCreateKioskMutation();
+  const [updateKiosk, { isLoading: updating }] = useUpdateKioskMutation();
   const [deleteKiosk] = useDeleteKioskMutation();
   const form = useForm({ defaultValues: { label: '', deviceToken: '' } });
+  const editForm = useForm({ defaultValues: { label: '' } });
 
   const onSubmit = async (data: any) => {
     try {
@@ -169,6 +244,21 @@ function KiosksTab() {
     }
   };
 
+  const openEdit = (item: any) => {
+    editForm.reset({ label: item.label });
+    setEditItem(item);
+  };
+
+  const onEdit = async (data: any) => {
+    try {
+      await updateKiosk({ id: editItem.id, data }).unwrap();
+      toast.success('Kiosk updated');
+      setEditItem(null);
+    } catch (err: any) {
+      toast.error(err?.data?.message ?? 'Failed to update kiosk');
+    }
+  };
+
   const columns = [
     { key: 'label', header: 'Label' },
     { key: 'deviceToken', header: 'Activation Code' },
@@ -176,7 +266,10 @@ function KiosksTab() {
     { key: 'lastSeenAt', header: 'Last Seen', render: (r: any) => r.lastSeenAt ? new Date(r.lastSeenAt).toLocaleString('en-IN') : '-' },
     { key: 'isActive', header: 'Active', render: (r: any) => r.isActive ? 'Yes' : 'No' },
     { key: 'actions', header: '', render: (r: any) => (
-      <Button size="sm" variant="danger" onClick={() => deleteKiosk(r.id)}>Remove</Button>
+      <div className="flex gap-2">
+        <Button size="sm" variant="secondary" onClick={() => openEdit(r)}>Edit</Button>
+        <Button size="sm" variant="danger" onClick={() => deleteKiosk(r.id)}>Remove</Button>
+      </div>
     )},
   ];
 
@@ -203,6 +296,16 @@ function KiosksTab() {
           <Input label="Label (e.g. Reception Tablet)" {...form.register('label')} />
           <Input label="Activation Code" {...form.register('deviceToken')} placeholder="unique-kiosk-activation-code" />
           <p className="text-xs text-gray-400">Generate a long unique activation code, register it once here, then activate the Android kiosk with the same code on the shared <code>/kiosk</code> screen. Daily employee attendance will use the kiosk session, not this code.</p>
+        </form>
+      </Modal>
+
+      <Modal open={!!editItem} onClose={() => setEditItem(null)} title="Edit Kiosk"
+        footer={<>
+          <Button variant="secondary" onClick={() => setEditItem(null)}>Cancel</Button>
+          <Button onClick={editForm.handleSubmit(onEdit)} disabled={updating}>Save</Button>
+        </>}>
+        <form className="space-y-3">
+          <Input label="Label" {...editForm.register('label')} />
         </form>
       </Modal>
     </div>

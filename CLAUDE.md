@@ -118,6 +118,11 @@ pnpm --filter @yaway/core-api test
 pnpm --filter @yaway/core-api test:e2e
 ```
 
+## Git Workflow
+
+- Active development on `develop` branch — never commit features directly to `main`
+- `main` is production-only; merge `develop → main` to ship
+
 ## Modules (core-api)
 
 `auth`, `organization`, `departments`, `employees`, `attendance`, `leave`, `shifts`, `payroll`, `compliance`, `face`, `notifications`, `documents`, `recruitment`, `performance`, `announcements`, `expenses`, `worklog`
@@ -125,6 +130,7 @@ pnpm --filter @yaway/core-api test:e2e
 ## Gotchas
 
 - `packages/` is empty — no shared packages yet; don't assume `@yaway/shared` exists
+- `PerformanceReview` has no Prisma relation to `Employee` — always enrich `employee`/`reviewer` fields via batch lookup: fetch IDs from reviews, `findMany({ where: { id: { in: ids } } })`, build a `Map`, attach manually
 - TailwindCSS v4 is used — config and class syntax differ from v3
 - Prisma client version is v7 — some APIs differ from v5/v6
 - face-service communicates via internal HTTP (`FACE_SERVICE_URL`), not via queue
