@@ -1,185 +1,402 @@
 # Yaway HRMS — Product Guide
 
-Yaway HRMS is an all-in-one HR management system built for Indian companies with 10 to 1000 employees. It handles everything from hiring to payroll to attendance — so your HR team spends less time on spreadsheets and more time on people.
+---
+
+## What Is Yaway HRMS?
+
+Yaway HRMS is a complete HR management system built specifically for Indian companies. It is designed for businesses with any number of employees — from small startups to large organisations.
+
+Think of it as a **single platform that handles everything related to your people** — from the moment a new employee joins your company, all the way through their career, until the day they leave. No more juggling spreadsheets, WhatsApp messages, and paper forms. Everything lives in one place, accessible from any phone or laptop.
 
 ---
 
-## What the Application Does
+## The Problem It Solves
 
-Yaway HRMS replaces the scattered mix of spreadsheets, WhatsApp messages, and manual processes that most small and mid-sized Indian companies rely on. It gives HR teams, managers, and employees a single place to manage the full employee lifecycle — from the day someone joins to the day they leave.
+Most small and mid-sized Indian companies manage HR through a combination of:
 
-It is a **web-based application** that works in any browser. Employees can log in from their phone or laptop. HR admins get a complete dashboard. Everything is scoped to your company — no other company's data is ever visible.
+- Excel sheets for salary calculations
+- WhatsApp groups for leave approvals
+- Paper forms for expense claims
+- Manual attendance registers or biometric devices with no integration
+- Email chains for performance feedback
+
+This creates confusion, errors, and wasted time. Salary calculations get wrong. Leave balances go out of sync. Expense claims get lost. Nobody knows who approved what and when.
+
+**Yaway HRMS replaces all of this with one organised system.**
 
 ---
 
-## Who Uses It
+## Who Uses It and What They Can Do
 
-| Role | Who they are | What they can do |
+There are five types of users, each with a different level of access:
+
+| Who | Role | What they can do |
 |---|---|---|
-| **Super Admin** | System owner / IT head | Full access to everything |
-| **HR Admin** | Senior HR personnel | Manage employees, payroll, leaves, expenses |
-| **HR Manager** | Day-to-day HR staff | Approve leaves, view reports, manage attendance |
-| **Department Head** | Team leads / managers | View their team, approve leaves for their department |
-| **Employee** | All staff | View own payslips, apply for leave, log work, submit expenses |
+| IT Head / Owner | **Super Admin** | Complete access to every feature and setting in the system |
+| Senior HR | **HR Admin** | Manage employees, run payroll, approve leaves and expenses, configure the system |
+| HR Staff | **HR Manager** | Day-to-day HR tasks — approve leaves, view records, manage attendance |
+| Team Leads | **Department Head** | View their own team, approve leaves for their department members |
+| All Staff | **Employee** | View their own payslips, apply for leave, log daily work, submit expense claims |
+
+Each role sees only what they are allowed to see. An employee can never accidentally view another person's salary or leave history.
 
 ---
 
 ## Features
 
+---
+
 ### 1. Employee Management
 
-The HR team can add new employees to the system, assign them to departments, and set their role. Each employee gets a login account automatically, with a temporary password sent to their email.
+> *"All your employee information in one place — from joining to exit."*
 
-You can view a full directory of all employees, filter by department or status, and see reporting structures in an org-tree view.
+**What it does:**
 
-When an employee leaves, HR can record the separation (resignation, termination, retirement, etc.) with an effective date and reason. The system automatically blocks payroll generation for months after they have left. If they rejoin later, reinstatement is a single action that restores their account.
+When a new employee joins, HR adds them to the system — their name, department, designation, reporting manager, and contact details. The system automatically creates a login account for them and sends a welcome email with a temporary password. The employee logs in and changes their password on first use.
+
+HR can:
+- View a full **directory** of all employees with filters by department or status (active, on leave, separated)
+- See the **organisation chart** — a visual tree showing who reports to whom across the entire company
+- **Edit** employee details at any time (designation change, department transfer, etc.)
+
+**When an employee leaves:**
+
+HR records the separation — whether it was a resignation, termination, retirement, or end of contract. The system records the effective date and reason. After that date, the system automatically blocks payroll from being generated for that employee, so there is no accidental payment. The employee's login is also deactivated.
+
+If the employee ever rejoins the company, reinstatement is a single action. Their account is restored and payroll becomes active again from that point.
 
 ---
 
 ### 2. Attendance Tracking
 
-The system supports three ways to record attendance, depending on how your company operates:
+> *"Know who is present, from where, and for how long — automatically."*
 
-**IP Whitelist** — Employees can only clock in from approved office IP addresses. Useful for companies with fixed office locations and a strict work-from-office policy.
+**The problem with traditional attendance:**
+Paper registers can be faked. Biometric machines are expensive and don't integrate with payroll. WhatsApp check-ins are informal and hard to track.
 
-**Geo Fence** — Employees clock in from their phone. The system checks whether they are physically within a defined radius of your office location using GPS coordinates.
+**Yaway HRMS supports three methods of attendance, and you choose which one fits your company:**
 
-**Kiosk (Face Recognition)** — A shared tablet or screen at the office entrance. Employees walk up, their face is recognised automatically, and attendance is recorded — no passwords or ID cards needed, and no buddy punching possible.
+---
 
-All three modes record clock-in and clock-out times. HR can view attendance reports by employee, date range, or department.
+**Method A — IP Whitelist (Office Network)**
+
+*Best for: Companies with a fixed office and a strict work-from-office policy.*
+
+Each employee clocks in and out through the app. The system checks whether they are connected to the office network (by their IP address). If they are not at the office network, they cannot mark attendance. This prevents employees from marking attendance from home or from anywhere outside the office.
+
+---
+
+**Method B — Geo Fence (Location-Based)**
+
+*Best for: Companies with field staff, multiple locations, or flexible work arrangements.*
+
+Employees clock in from their phone. The system uses their GPS location to check whether they are physically within a set distance from the office. For example, you can set a 200-metre radius around your office address. If the employee is within that circle, the clock-in is accepted. If they are outside it, it is rejected.
+
+This works for field teams too — you can define multiple locations (client sites, branches, etc.) and employees can clock in from any approved location.
+
+---
+
+**Method C — Kiosk with Face Recognition**
+
+*Best for: Manufacturing units, factories, warehouses, or any workplace where employees don't use a personal phone or laptop.*
+
+A shared tablet or screen is placed at the office entrance. Employees walk up to it, look at the camera, and the system recognises their face automatically. Attendance is recorded instantly — no employee ID to type, no card to swipe, no PIN to enter.
+
+Because it uses face recognition, one employee cannot mark attendance on behalf of another (a problem known as "buddy punching"). The system identifies each person individually.
+
+---
+
+**What HR sees:**
+
+All three methods feed into the same attendance records. HR can view:
+- Who clocked in and out today
+- Monthly attendance reports for any employee
+- Statistics like total working days, absences, half-days, and overtime hours
+- Any attendance correction requests (if an employee forgot to clock in due to a system issue)
 
 ---
 
 ### 3. Leave Management
 
-Employees apply for leave through the app — they pick the leave type (casual, sick, earned, etc.), choose dates, and add a reason. The system automatically calculates how many working days are being requested and checks against their available balance.
+> *"Apply for leave in 30 seconds. Approve in one click."*
 
-Managers and HR can approve or reject with one click. The employee gets notified by email immediately. Approved leaves automatically deduct from the employee's leave balance.
+**For employees:**
 
-HR can view leave calendars across the team to spot conflicts before approving.
+An employee opens the leave section, selects the type of leave (Casual Leave, Sick Leave, Earned Leave, etc.), picks the start and end dates, and writes a short reason. The system automatically calculates how many working days the request covers (skipping weekends and public holidays) and checks whether the employee has enough balance remaining.
+
+If the balance is sufficient, the request is submitted and the manager or HR gets notified immediately by email.
+
+**For managers and HR:**
+
+They see a list of all pending leave requests. Each request shows the employee's name, the dates, the type of leave, and the reason. Approving or rejecting is a single click. The employee receives an email the moment a decision is made.
+
+When a leave is approved, the balance is automatically deducted. There is no manual calculation required.
+
+**Leave balance tracking:**
+
+Each employee has a balance for every leave type. HR can see and manage these balances — top them up at the start of a new year, carry forward unused leaves, or encash them when an employee exits.
+
+HR can also view a leave calendar across the team to spot situations where too many people from the same department are on leave at the same time, before approving.
 
 ---
 
 ### 4. Payroll
 
-HR can generate payroll for any employee for any month. The system automatically calculates:
+> *"Accurate salary calculations every month, with all Indian deductions handled automatically."*
 
-- **Basic salary and gross pay** based on the salary structure set for that employee
-- **Provident Fund (PF)** — both employee and employer contributions, per statutory limits
-- **ESI** — Employee State Insurance, calculated only for eligible employees
-- **Professional Tax (PT)** — as per state-wise slabs
-- **TDS** — Tax Deducted at Source, including the Section 87A rebate for eligible income brackets
-- **Salary advance deductions** — if the employee has any approved advance instalments due
+**The problem with manual payroll:**
 
-Once HR reviews the numbers and approves payroll, the system generates a **PDF payslip** automatically and emails it to the employee.
+Calculating salaries manually means dealing with PF percentages, ESI eligibility limits, Professional Tax slabs that vary by state, and TDS rules that change every financial year. One mistake affects an employee's take-home pay and can create compliance problems.
 
-Payroll can also be run in bulk — generate for all active employees in one click for a given month.
+**How Yaway HRMS handles it:**
+
+HR sets up the salary structure for each employee once — basic salary, HRA, and any allowances. Every month, generating payroll is a single click.
+
+The system automatically calculates:
+
+| Component | What it is |
+|---|---|
+| **Basic Salary** | The fixed component of the employee's salary |
+| **Gross Salary** | Basic + HRA + all allowances combined |
+| **PF (Employee)** | 12% of basic salary, capped at ₹15,000 basic — deducted from employee |
+| **PF (Employer)** | Matching contribution by the company — not deducted from employee |
+| **ESI (Employee)** | 0.75% of gross salary, only if gross is ₹21,000 or below |
+| **ESI (Employer)** | 3.25% of gross salary, company's contribution |
+| **Professional Tax** | State-wise slab — varies by which state your company is registered in |
+| **TDS** | Income tax deducted at source — calculated annually and spread monthly, with Section 87A rebate applied for eligible employees |
+| **Salary Advance** | If the employee has a pending advance repayment, the instalment is automatically deducted this month |
+| **Net Salary** | What actually gets paid to the employee after all deductions |
+
+HR reviews the generated numbers. If everything looks correct, they approve the payroll. At that point:
+1. A **PDF payslip** is automatically generated for the employee
+2. The payslip is emailed to the employee
+3. The employee can also download it anytime from the app
+
+**Bulk payroll:**
+
+Instead of generating payroll employee by employee, HR can click "Generate All" for a given month. The system processes every active employee in one go and shows a summary of how many succeeded and if any had errors.
 
 ---
 
 ### 5. Payslip Download
 
-Employees can log into the app and view all their past payslips. Each payslip shows a clean breakdown of earnings and deductions, and a **Download PDF** button that fetches a fresh, secure download link on demand.
+> *"Every employee always has access to their salary history."*
 
-The download links are generated fresh each time (they expire after 1 hour) so old links cannot be shared or misused.
+Employees can log into the app and see all their past payslips in one place. They can select any month and see a clean breakdown:
+
+- What they earned (basic, HRA, allowances)
+- What was deducted (PF, ESI, Professional Tax, TDS, any advance repayment)
+- Their final net salary
+
+There is a **Download PDF** button for each payslip. Clicking it generates a fresh, secure download link that works for 1 hour. This is intentional — the link cannot be shared with others or accessed after it expires. Each click generates a new link.
 
 ---
 
 ### 6. Salary Advance
 
-Employees can request a salary advance — they specify the amount, the reason, and how many months they want it spread across.
+> *"Employees can request an advance. It gets automatically recovered from future salaries."*
 
-HR reviews and approves or rejects the request. Once approved, the system automatically deducts the instalment from the employee's net salary each month during payroll calculation, starting from the month they specified.
+**How it works for the employee:**
+
+An employee needs money before their salary date — for a medical emergency, a large purchase, or any reason. They open the Salary Advance section, enter the amount they need, the reason, and how many months they want the repayment spread across.
+
+For example: an employee requests ₹30,000 to be recovered over 3 months — ₹10,000 per month.
+
+**How it works for HR:**
+
+HR sees all pending advance requests and approves or rejects them. Once approved, the system takes care of the rest automatically. During payroll calculation for the specified months, ₹10,000 is automatically deducted from the employee's net salary — no manual tracking required.
 
 ---
 
 ### 7. Expense Management
 
-Employees submit expense claims for reimbursement — travel, client meetings, office supplies, etc. They fill in the category, amount, date, and a description.
+> *"Submit expense claims from your phone. No paper receipts, no chasing HR."*
 
-HR reviews all pending claims and can approve, reject, or mark them as reimbursed. HR managers can also export all expense records to a CSV file for accounting purposes, filtered by status or date.
+**For employees:**
 
-Employees can only see their own expenses. HR sees expenses across the entire organisation.
+Whenever an employee spends money for work purposes — a cab to a client meeting, a team lunch, office stationery — they submit an expense claim through the app. They enter:
+- The category (travel, food, accommodation, etc.)
+- The amount
+- The date
+- A short description of what it was for
+
+The claim is submitted and HR is notified to review it.
+
+**For HR:**
+
+HR sees all pending claims from all employees. They can approve, reject, or mark claims as reimbursed once the money has been paid out. There is also an option to export all expense data to a spreadsheet (CSV file) — useful for sharing with the accounts team or auditors. The export can be filtered by status (approved, pending, reimbursed) or date range.
+
+**Privacy:** Employees can only see their own expense claims. They cannot see what their colleagues are claiming.
 
 ---
 
 ### 8. Work Log
 
-Employees log their daily work — what they worked on, how many hours, and which project. This gives managers visibility into how time is being spent across the team.
+> *"A simple daily record of what each employee worked on."*
 
-HR and managers can view work logs by employee or date range. Employees can edit or delete their own logs.
+Employees log what they worked on each day — the task or project, how many hours they spent, and a brief description. This gives managers and HR visibility into how time is being used across the team.
+
+It is especially useful for:
+- Project-based work where hours need to be tracked per client or project
+- Remote or hybrid teams where managers cannot see employees working
+- Generating timesheets at the end of the month
+
+Employees can edit or delete their own logs. Managers can view logs across their team.
 
 ---
 
 ### 9. Face Registration
 
-Before the Kiosk attendance mode can work, each employee's face needs to be registered. An HR admin opens the employee's profile, clicks "Register Face," and captures a photo through the browser.
+> *"A one-time setup step before the Kiosk attendance mode can work."*
 
-The system stores a mathematical representation of the face (not the raw photo). When the employee stands in front of the kiosk, their face is matched against this stored representation.
+Before the Kiosk (face recognition) attendance mode can recognise an employee, their face needs to be registered. This is done by an HR Admin once per employee:
+
+1. HR opens the employee's profile
+2. Clicks "Register Face"
+3. Captures a photo through the browser camera
+
+The system does not store the raw photograph. Instead, it converts the face into a mathematical representation (a set of numbers describing the face's geometry). This is what gets matched when the employee stands at the kiosk — the system compares the live face to the stored representation and confirms identity.
+
+This is similar to how your phone's Face ID works.
 
 ---
 
 ### 10. Announcements
 
-HR can post announcements that appear for all employees — or target them to a specific department only. Employees see relevant announcements when they log in.
+> *"Company updates reach every employee instantly — no mass emails, no WhatsApp forwards."*
 
-This replaces the need to use WhatsApp groups or mass emails for internal communications.
+HR or managers can post an announcement directly in the system. It can be:
+- **For everyone** — all employees across the company see it
+- **For a specific department only** — only that team sees it
+
+Employees see relevant announcements when they log into the app. This is the right place to share policy updates, office closure notices, event invitations, or any other internal communication.
 
 ---
 
 ### 11. Recruitment
 
-HR can create job postings inside the system with a title, description, department, and requirements. Candidates can apply (name, email, resume link, cover letter).
+> *"Manage hiring from job posting to employee creation — all in one place."*
 
-Applications move through a pipeline: Applied → Screening → Interview → Offer → Hired (or Rejected). When a candidate is marked as Hired, the system can trigger the onboarding flow to create their employee account.
+**Posting a job:**
+
+HR creates a job posting inside the system — job title, description, which department it is for, and the requirements. This serves as an internal record of open positions.
+
+**Managing applications:**
+
+Candidates are added to the system as they apply (name, email, resume link, cover letter). Each application moves through a defined hiring pipeline:
+
+```
+Applied → Screening → Interview → Offer Extended → Hired
+                                               ↘ Rejected
+```
+
+HR updates the stage as the candidate progresses. When a candidate is marked as **Hired**, the system can automatically trigger the employee onboarding flow — creating their account and sending them a welcome email — so there is no duplication of effort between the recruitment team and HR.
 
 ---
 
 ### 12. Performance Reviews
 
-HR or managers can create performance review cycles — assigning a reviewer to each employee with a due date. Reviewers submit ratings and feedback through the app.
+> *"Structured feedback cycles, tracked and stored — not lost in email threads."*
 
-HR gets a full view of all reviews across the organisation, with each review showing both the employee being reviewed and who reviewed them.
+HR or managers create a review cycle and assign a reviewer to each employee, along with a deadline. The reviewer logs in, reads the employee's profile, and submits a rating and written feedback.
+
+HR gets a full dashboard of all reviews — who has been reviewed, who is pending, what ratings were given, and who did the reviewing. This is useful for:
+- Annual appraisals
+- Probation reviews
+- 360-degree feedback cycles
+
+All reviews are stored permanently, so there is always a history of how each employee has been evaluated over time.
 
 ---
 
 ### 13. Email Notifications
 
-The system sends automatic emails for key events:
+> *"The system keeps everyone informed automatically — you don't have to remember to send any emails."*
 
-- Welcome email with temporary password when an employee is added
-- Leave approval or rejection notification
-- Payslip email with download link when payroll is approved
-- Salary advance approval or rejection
+The following emails are sent automatically by the system:
 
-Emails are sent via your company's configured SMTP account (e.g. Gmail or your business email provider).
+| Event | Who receives it |
+|---|---|
+| A new employee is added | The new employee — with their temporary password |
+| A leave request is approved | The employee who applied |
+| A leave request is rejected | The employee who applied |
+| Payroll is approved for the month | The employee — with a link to download their payslip |
+| A salary advance is approved | The employee who requested it |
+| A salary advance is rejected | The employee who requested it |
+
+Emails are sent through your company's email account (Gmail, Outlook, or any business email).
 
 ---
 
 ### 14. Notification Logs
 
-HR admins can see a log of every email the system has sent — the event that triggered it, the recipient, whether it was delivered successfully, and any error details if it failed.
+> *"A complete record of every email the system has ever sent."*
 
-This makes it easy to troubleshoot if an employee says they never received a payslip email.
+HR admins can open the Notification Logs page and see every email that was sent — when it was sent, to whom, for which event, and whether it was successfully delivered or failed.
+
+This is useful when an employee says "I never got my payslip email." HR can look it up in the log, confirm whether it was sent and delivered, and resend if needed.
 
 ---
 
 ### 15. Audit Log
 
-Every significant action in the system is recorded — who did what, when, and on which record. HR admins can search and filter the audit log by action type or date.
+> *"A permanent record of every action taken in the system — who did what and when."*
 
-This provides a complete paper trail for compliance, disputes, or internal audits.
+Every significant action is recorded automatically in the background:
+
+- An employee record was created
+- A salary was updated
+- A leave was approved
+- A payroll was generated
+- An expense was rejected
+
+Each log entry shows the exact timestamp, the user who performed the action, and the record that was affected. HR admins can search and filter these logs by date or action type.
+
+This is valuable for:
+- **Compliance** — proving to regulators or auditors that correct processes were followed
+- **Disputes** — checking who approved a particular leave or payroll entry
+- **Internal investigations** — seeing the full history of changes to any record
 
 ---
 
-## Key Design Principles
+## How Everything Connects
 
-**Data privacy** — Each company's data is completely isolated. Employees can only see their own records; they cannot access other employees' payroll, leaves, or expenses.
+Here is how these features work together in a typical employee's life at your company:
 
-**Indian statutory compliance** — Payroll calculations are built for Indian law: PF ceiling of ₹15,000 basic, ESI ceiling of ₹21,000 gross, state-wise Professional Tax slabs, and TDS with Section 87A rebate.
+```
+JOINING
+  HR creates the employee → Welcome email sent → Employee logs in, changes password
 
-**Accurate monetary calculations** — All amounts are stored and calculated to the exact paisa. There is no floating-point rounding — what you see is always accurate.
+EVERY DAY
+  Employee clocks in via Kiosk / IP / GPS → Attendance recorded
 
-**Audit trail** — Every approval, rejection, and data change is logged with the user who made the change and the timestamp.
+EVERY MONTH
+  Employee applies for leave → Manager approves → Balance deducted automatically
+  Employee logs daily work → Manager reviews worklog
+  Employee submits expense claim → HR approves → Accounts team reimburses
+  HR generates payroll → System calculates all deductions → HR approves
+  → Payslip PDF emailed to employee → Employee downloads from app
 
-**Role-based access** — Every page and action is locked down by role. An employee can never accidentally (or intentionally) see another person's salary or personal data.
+WHEN NEEDED
+  Employee requests salary advance → HR approves → Auto-deducted in future months
+  HR posts announcement → All employees see it on login
+  HR runs performance review → Reviewer submits rating → Stored for appraisal record
+  New vacancy opens → Job posted → Applications tracked → Candidate hired → Auto-onboarded
+
+WHEN LEAVING
+  HR records separation → Login deactivated → Payroll blocked → Settlement processed
+```
+
+---
+
+## Core Principles
+
+**Your data stays yours.** Every company gets a completely separate, isolated workspace. No data from another company is ever visible or mixed with yours.
+
+**Built for Indian law.** Payroll is built around Indian statutory requirements — PF, ESI, Professional Tax slabs (state-wise), and TDS with rebates. The rules are built in; you don't have to configure them manually.
+
+**Every rupee is exact.** All salary figures are calculated and stored down to the last paisa. There is no rounding error.
+
+**Every action is traceable.** Nothing happens silently. Every approval, rejection, or data change is logged with the name of the person who did it and the time it happened.
+
+**Access is strictly controlled.** Every page and every action is locked to the right role. A regular employee cannot view another employee's payslip, leave balance, or salary — even if they try.
