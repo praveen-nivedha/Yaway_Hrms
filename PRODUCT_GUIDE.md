@@ -44,7 +44,7 @@ The system supports three ways to record attendance, depending on how your compa
 
 **Geo Fence** — Employees clock in from their phone. The system checks whether they are physically within a defined radius of your office location using GPS coordinates.
 
-**Kiosk (Face Recognition)** — A shared tablet or screen at the office entrance. Employees walk up, their face is recognised automatically, and attendance is recorded — no touching required, no buddy punching possible.
+**Kiosk (Face Recognition)** — A shared tablet or screen at the office entrance. Employees walk up, their face is recognised automatically, and attendance is recorded — no passwords or ID cards needed, and no buddy punching possible.
 
 All three modes record clock-in and clock-out times. HR can view attendance reports by employee, date range, or department.
 
