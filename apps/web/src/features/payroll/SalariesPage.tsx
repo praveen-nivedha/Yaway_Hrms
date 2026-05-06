@@ -81,7 +81,7 @@ export default function SalariesPage() {
 
       <Table columns={columns} data={salaries ?? []} />
 
-      <Modal isOpen={modal} onClose={() => setModal(false)} title="Set Employee Salary">
+      <Modal open={modal} onClose={() => setModal(false)} title="Set Employee Salary">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Employee</label>

@@ -45,6 +45,7 @@ describe('PayrollService', () => {
     service = new PayrollService(
       mockPrisma as any,
       mockCalculationService as any,
+      { generatePayslip: jest.fn() } as any,
     );
     jest.clearAllMocks();
   });

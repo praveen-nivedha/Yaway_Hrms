@@ -163,7 +163,7 @@ export default function WorklogPage() {
         )}
       </div>
 
-      <Modal isOpen={!!editLog} onClose={() => setEditLog(null)} title="Edit Task">
+      <Modal open={!!editLog} onClose={() => setEditLog(null)} title="Edit Task">
         <form onSubmit={editForm.handleSubmit(handleUpdate)} className="space-y-3">
           <Input label="Task Title" {...editForm.register('title')} />
           <Input label="Description" {...editForm.register('description')} />

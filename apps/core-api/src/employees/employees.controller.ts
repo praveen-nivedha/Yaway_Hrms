@@ -86,12 +86,9 @@ export class EmployeesController {
 
   @Get(':id')
   async findOne(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
-    const isAdminRole = [
-      Role.SUPER_ADMIN,
-      Role.HR_ADMIN,
-      Role.HR_MANAGER,
-      Role.DEPT_HEAD,
-    ].includes(req.user.role as Role);
+    const isAdminRole = (
+      [Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD] as Role[]
+    ).includes(req.user.role as Role);
 
     if (!isAdminRole) {
       // EMPLOYEE role may only fetch their own record
