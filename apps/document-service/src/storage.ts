@@ -7,7 +7,7 @@ function getSupabase() {
   );
 }
 
-function getBucket() { return process.env.SUPABASE_DOCUMENTS_getBucket() ?? 'documents'; }
+function getBucket() { return process.env.SUPABASE_DOCUMENTS_BUCKET ?? 'documents'; }
 
 export async function uploadPdf(buffer: Buffer, filename: string): Promise<string> {
   const supabase = getSupabase();
