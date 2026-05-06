@@ -9,6 +9,7 @@ build/
 .worktrees/
 .claude/
 CLAUDE.md
+*.tsbuildinfo
 *.docx
 *.pdf
 docs/
