@@ -130,8 +130,14 @@ export class AttendanceVerificationService {
     return { allowed: true };
   }
 
+  private normalizeIp(ip: string): string {
+    if (ip === '::1') return '127.0.0.1';
+    if (ip.startsWith('::ffff:')) return ip.slice(7);
+    return ip;
+  }
+
   private ipToNumber(ip: string): number | null {
-    const parts = ip.split('.');
+    const parts = this.normalizeIp(ip).split('.');
     if (parts.length !== 4) return null;
     let num = 0;
     for (const part of parts) {
