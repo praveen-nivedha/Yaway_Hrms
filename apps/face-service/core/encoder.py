@@ -1,10 +1,30 @@
 import base64
 import binascii
 import io
+import os
 import numpy as np
 from PIL import Image
-import face_recognition
+from insightface.app import FaceAnalysis
 from typing import Optional
+
+_face_app: Optional[FaceAnalysis] = None
+
+def _get_app() -> FaceAnalysis:
+    global _face_app
+    if _face_app is None:
+        # Docker sets INSIGHTFACE_MODEL_ROOT=/models (baked into image)
+        # Native dev falls back to ~/.insightface (auto-downloaded on first run)
+        model_root = os.environ.get(
+            'INSIGHTFACE_MODEL_ROOT',
+            os.path.join(os.path.expanduser('~'), '.insightface'),
+        )
+        _face_app = FaceAnalysis(
+            name='buffalo_l',
+            root=model_root,
+            providers=['CPUExecutionProvider'],
+        )
+        _face_app.prepare(ctx_id=0, det_size=(640, 640))
+    return _face_app
 
 
 def decode_base64_image(image_base64: str) -> np.ndarray:
@@ -28,16 +48,19 @@ def decode_base64_image(image_base64: str) -> np.ndarray:
     return np.array(image)
 
 
-def detect_and_encode_face(image: np.ndarray) -> Optional[str]:
-    # face_recognition expects RGB (already the case from decode_base64_image)
-    encodings = face_recognition.face_encodings(image)
-    if not encodings:
+def detect_and_encode_face(image_rgb: np.ndarray) -> Optional[str]:
+    app = _get_app()
+    # InsightFace expects BGR
+    image_bgr = image_rgb[:, :, ::-1]
+    faces = app.get(image_bgr)
+    if not faces:
         return None
-    # Use the largest/first detected face
-    encoding = encodings[0]  # 128-dimensional float64 vector
-    return base64.b64encode(encoding.tobytes()).decode("utf-8")
+    # Pick the largest detected face
+    face = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+    # embedding is 512-d float32 (ArcFace)
+    return base64.b64encode(face.embedding.astype(np.float32).tobytes()).decode("utf-8")
 
 
 def encoding_from_string(encoding_str: str) -> np.ndarray:
     encoding_bytes = base64.b64decode(encoding_str)
-    return np.frombuffer(encoding_bytes, dtype=np.float64)
+    return np.frombuffer(encoding_bytes, dtype=np.float32)

@@ -1,11 +1,16 @@
 import numpy as np
 from typing import Tuple
 
+# ArcFace embeddings are L2-normalised, so cosine similarity is the correct
+# distance metric. Threshold 0.4 is standard for buffalo_l (higher = stricter).
+THRESHOLD = 0.4
 
-def compare_faces(stored_encoding: np.ndarray, live_encoding: np.ndarray) -> Tuple[bool, float]:
-    # L2 distance on 128-d dlib embeddings — standard threshold is 0.6
-    distance = float(np.linalg.norm(stored_encoding - live_encoding))
-    threshold = 0.6
-    matched = distance < threshold
-    confidence = max(0.0, 1.0 - (distance / threshold))
+
+def compare_faces(stored: np.ndarray, live: np.ndarray) -> Tuple[bool, float]:
+    stored_norm = stored / (np.linalg.norm(stored) + 1e-10)
+    live_norm = live / (np.linalg.norm(live) + 1e-10)
+    similarity = float(np.dot(stored_norm, live_norm))
+    matched = similarity > THRESHOLD
+    # Scale confidence to 0–1 range above threshold
+    confidence = max(0.0, min(1.0, (similarity - THRESHOLD) / (1.0 - THRESHOLD)))
     return matched, round(confidence, 4)

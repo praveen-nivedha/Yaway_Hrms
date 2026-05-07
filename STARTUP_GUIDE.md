@@ -128,10 +128,9 @@ First run builds the image automatically (takes 3–5 minutes). Subsequent start
 Only use this if you prefer not to run Docker for the face service.
 
 **Prerequisites (Windows — one time):**
-1. Python 3.11 (not 3.12+ — dlib wheels may not be available)
+1. Python 3.11
    - Download from python.org; tick "Add to PATH" during install
-2. CMake: `winget install Kitware.CMake`
-3. Visual Studio Build Tools with the **C++ workload**:
+2. Visual Studio Build Tools with the **C++ workload** (needed for insightface's C extension):
    - Download from visualstudio.microsoft.com → Build Tools
    - During install, select **Desktop development with C++**
    - This takes ~2 GB and 10–20 minutes
@@ -139,9 +138,10 @@ Only use this if you prefer not to run Docker for the face service.
 Then install dependencies:
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS/apps/face-service"
-pip install dlib        # compiles from source — takes 5–10 min
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+> **First run:** InsightFace will auto-download the `buffalo_l` model (~180 MB) to `~/.insightface` the first time it starts. This is a one-time download.
 
 Start the service:
 ```bash
