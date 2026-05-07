@@ -117,7 +117,7 @@ function AdminCorrectionView() {
             <tbody>
               {(corrections ?? []).map((c: any) => (
                 <tr key={c.id} className="border-b border-gray-50 hover:bg-gray-50">
-                  <td className="px-4 py-3">{c.employee?.user?.name ?? c.employee?.employeeId ?? '—'}</td>
+                  <td className="px-4 py-3">{c.employee ? `${c.employee.firstName} ${c.employee.lastName}` : '—'}</td>
                   <td className="px-4 py-3">{new Date(c.date).toLocaleDateString('en-IN')}</td>
                   <td className="px-4 py-3">{c.requestedCheckIn ? new Date(c.requestedCheckIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</td>
                   <td className="px-4 py-3">{c.requestedCheckOut ? new Date(c.requestedCheckOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</td>

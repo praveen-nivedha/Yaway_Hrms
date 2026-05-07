@@ -8,11 +8,9 @@ import {
   useDeletePolicyMutation,
 } from './payrollApi';
 import { useAuth } from '@/hooks/useAuth';
-import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
-import Select from '@/components/ui/Select';
 import Spinner from '@/components/ui/Spinner';
 
 export default function PayrollPoliciesPage() {
@@ -26,21 +24,17 @@ export default function PayrollPoliciesPage() {
   const [editPolicy, setEditPolicy] = useState<any>(null);
 
   const createForm = useForm({
-    defaultValues: { name: '', applicableTo: 'ALL', rules: '{}' },
+    defaultValues: { name: '', rules: '' },
   });
 
   const editForm = useForm();
 
-  const parseRules = (rulesStr: string) => {
-    try { return JSON.parse(rulesStr); } catch { return {}; }
-  };
-
   const onCreate = async (data: any) => {
     try {
-      await createPolicy({ ...data, rules: parseRules(data.rules) }).unwrap();
+      await createPolicy({ name: data.name }).unwrap();
       toast.success('Policy created');
       setCreateModal(false);
-      createForm.reset({ name: '', applicableTo: 'ALL', rules: '{}' });
+      createForm.reset({ name: '', rules: '' });
     } catch (err: any) {
       const msg = err?.data?.message;
       toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to create policy'));
@@ -49,17 +43,13 @@ export default function PayrollPoliciesPage() {
 
   const openEdit = (policy: any) => {
     setEditPolicy(policy);
-    editForm.reset({
-      name: policy.name,
-      applicableTo: policy.applicableTo ?? 'ALL',
-      rules: JSON.stringify(policy.rules ?? {}, null, 2),
-    });
+    editForm.reset({ name: policy.name });
   };
 
   const onEdit = async (data: any) => {
     if (!editPolicy) return;
     try {
-      await updatePolicy({ id: editPolicy.id, data: { ...data, rules: parseRules(data.rules) } }).unwrap();
+      await updatePolicy({ id: editPolicy.id, data: { name: data.name } }).unwrap();
       toast.success('Policy updated');
       setEditPolicy(null);
     } catch (err: any) {
@@ -84,20 +74,6 @@ export default function PayrollPoliciesPage() {
   const PolicyForm = ({ form }: { form: any }) => (
     <form className="space-y-3">
       <Input label="Policy Name" {...form.register('name')} />
-      <Select label="Applicable To" {...form.register('applicableTo')}>
-        <option value="ALL">All Employees</option>
-        <option value="FULL_TIME">Full Time</option>
-        <option value="PART_TIME">Part Time</option>
-        <option value="CONTRACT">Contract</option>
-        <option value="INTERN">Intern</option>
-      </Select>
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Rules (JSON)</label>
-        <textarea {...form.register('rules')} rows={6}
-          className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm font-mono"
-          placeholder='{"basicPercent": 50, "hraPercent": 20}' />
-        <p className="text-xs text-gray-400 mt-1">Enter rules as a JSON object with key-value pairs.</p>
-      </div>
     </form>
   );
 
@@ -119,7 +95,6 @@ export default function PayrollPoliciesPage() {
                 className="flex items-center gap-2 flex-1 text-left hover:opacity-80 transition-opacity"
               >
                 <span className="font-medium text-gray-900">{policy.name}</span>
-                <Badge label={policy.applicableTo ?? 'ALL'} variant="blue" />
                 <span className="text-gray-400 ml-auto">{expanded === policy.id ? '▲' : '▼'}</span>
               </button>
               {isHrAdmin && (

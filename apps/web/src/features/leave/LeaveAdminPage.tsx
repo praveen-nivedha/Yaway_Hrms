@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import {
@@ -28,6 +28,13 @@ type Tab = 'requests' | 'types' | 'holidays' | 'workweek';
 
 const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 
+const DAY_TO_NUM: Record<string, number> = {
+  SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6,
+};
+const NUM_TO_DAY: Record<number, string> = {
+  0: 'SUNDAY', 1: 'MONDAY', 2: 'TUESDAY', 3: 'WEDNESDAY', 4: 'THURSDAY', 5: 'FRIDAY', 6: 'SATURDAY',
+};
+
 export default function LeaveAdminPage() {
   const { canApproveLeave, isHrAdmin } = useAuth();
   const [tab, setTab] = useState<Tab>('requests');
@@ -53,13 +60,23 @@ export default function LeaveAdminPage() {
   const [carryForward, { isLoading: carryingForward }] = useCarryForwardMutation();
 
   const typeForm = useForm({
-    defaultValues: { name: '', daysAllowed: 12, carryForward: false, isPaid: true, isEncashable: false },
+    defaultValues: { name: '', code: '', maxDaysPerYear: 12, isPaid: true, isEncashable: false },
   });
   const editTypeForm = useForm();
   const holidayForm = useForm({
-    defaultValues: { name: '', date: '', type: 'NATIONAL' },
+    defaultValues: { name: '', date: '', isOptional: false },
   });
-  const [workdays, setWorkdays] = useState<string[]>(workweek?.workdays ?? ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']);
+  const [workdays, setWorkdays] = useState<string[]>(['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY']);
+
+  useEffect(() => {
+    if (Array.isArray(workweek) && workweek.length > 0) {
+      const loaded = workweek
+        .filter((w: any) => w.isWorkday)
+        .map((w: any) => NUM_TO_DAY[w.dayOfWeek])
+        .filter(Boolean);
+      if (loaded.length > 0) setWorkdays(loaded);
+    }
+  }, [workweek]);
 
   const handleApprove = async (id: string) => {
     try { await approveLeave(id).unwrap(); toast.success('Leave approved'); } catch { toast.error('Failed to approve'); }
@@ -75,8 +92,13 @@ export default function LeaveAdminPage() {
   };
 
   const onCreateType = async (data: any) => {
+    const { isEncashable, ...rest } = data;
     try {
-      await createLeaveType({ ...data, daysAllowed: Number(data.daysAllowed) }).unwrap();
+      await createLeaveType({
+        ...rest,
+        maxDaysPerYear: Number(data.maxDaysPerYear),
+        ...(isEncashable && { encashmentRate: 0 }),
+      }).unwrap();
       toast.success('Leave type created');
       setTypeModal(false);
       typeForm.reset();
@@ -90,17 +112,25 @@ export default function LeaveAdminPage() {
     setEditType(type);
     editTypeForm.reset({
       name: type.name,
-      daysAllowed: type.daysAllowed,
-      carryForward: type.carryForward,
+      code: type.code,
+      maxDaysPerYear: type.maxDaysPerYear,
       isPaid: type.isPaid,
-      isEncashable: type.isEncashable,
+      isEncashable: type.encashmentRate != null,
     });
   };
 
   const onEditType = async (data: any) => {
     if (!editType) return;
+    const { isEncashable, ...rest } = data;
     try {
-      await updateLeaveType({ id: editType.id, data: { ...data, daysAllowed: Number(data.daysAllowed) } }).unwrap();
+      await updateLeaveType({
+        id: editType.id,
+        data: {
+          ...rest,
+          maxDaysPerYear: Number(data.maxDaysPerYear),
+          encashmentRate: isEncashable ? 0 : null,
+        },
+      }).unwrap();
       toast.success('Leave type updated');
       setEditType(null);
     } catch (err: any) {
@@ -133,7 +163,8 @@ export default function LeaveAdminPage() {
 
   const handleSaveWorkweek = async () => {
     try {
-      await setWorkweek({ workdays }).unwrap();
+      const days = DAYS.map((day) => ({ dayOfWeek: DAY_TO_NUM[day], isWorkday: workdays.includes(day) }));
+      await setWorkweek({ days }).unwrap();
       toast.success('Workweek policy saved');
     } catch { toast.error('Failed to save workweek'); }
   };
@@ -170,10 +201,10 @@ export default function LeaveAdminPage() {
 
   const typeColumns = [
     { key: 'name', header: 'Name' },
-    { key: 'daysAllowed', header: 'Days Allowed' },
-    { key: 'carryForward', header: 'Carry Forward', render: (r: any) => r.carryForward ? 'Yes' : 'No' },
+    { key: 'code', header: 'Code' },
+    { key: 'maxDaysPerYear', header: 'Days/Year' },
     { key: 'isPaid', header: 'Paid', render: (r: any) => r.isPaid ? 'Yes' : 'No' },
-    { key: 'isEncashable', header: 'Encashable', render: (r: any) => r.isEncashable ? 'Yes' : 'No' },
+    { key: 'encashmentRate', header: 'Encashable', render: (r: any) => r.encashmentRate != null ? 'Yes' : 'No' },
     {
       key: 'actions', header: '', render: (r: any) => isHrAdmin ? (
         <div className="flex gap-2">
@@ -187,7 +218,7 @@ export default function LeaveAdminPage() {
   const holidayColumns = [
     { key: 'name', header: 'Holiday' },
     { key: 'date', header: 'Date', render: (r: any) => new Date(r.date).toLocaleDateString('en-IN') },
-    { key: 'type', header: 'Type' },
+    { key: 'isOptional', header: 'Type', render: (r: any) => r.isOptional ? 'Optional' : 'Mandatory' },
     {
       key: 'actions', header: '', render: (r: any) => isHrAdmin ? (
         <Button size="sm" variant="danger" onClick={() => handleDeleteHoliday(r.id, r.name)}>Remove</Button>
@@ -205,11 +236,9 @@ export default function LeaveAdminPage() {
   const LeaveTypeForm = ({ form }: { form: any }) => (
     <form className="space-y-3">
       <Input label="Name" {...form.register('name')} />
-      <Input label="Days Allowed" type="number" {...form.register('daysAllowed', { valueAsNumber: true })} />
+      <Input label="Code" placeholder="e.g. CL, SL, EL" {...form.register('code')} />
+      <Input label="Days Per Year" type="number" {...form.register('maxDaysPerYear', { valueAsNumber: true })} />
       <div className="flex gap-6">
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" {...form.register('carryForward')} /> Carry Forward
-        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" {...form.register('isPaid')} /> Paid Leave
         </label>
@@ -350,14 +379,9 @@ export default function LeaveAdminPage() {
         <form className="space-y-3">
           <Input label="Holiday Name" {...holidayForm.register('name')} />
           <Input label="Date" type="date" {...holidayForm.register('date')} />
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-            <select {...holidayForm.register('type')} className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
-              <option value="NATIONAL">National</option>
-              <option value="REGIONAL">Regional</option>
-              <option value="COMPANY">Company</option>
-            </select>
-          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" {...holidayForm.register('isOptional')} /> Optional Holiday
+          </label>
         </form>
       </Modal>
     </div>
