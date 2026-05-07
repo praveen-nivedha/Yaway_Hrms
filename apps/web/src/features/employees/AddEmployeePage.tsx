@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -57,10 +57,13 @@ const STEP_LABELS = ['Employee Details', 'Attendance Setup', 'Review & Create'];
 
 export default function AddEmployeePage() {
   const navigate = useNavigate();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [step, setStep] = useState<WizardStep>(0);
   const [facePreview, setFacePreview] = useState<string | null>(null);
-  const [faceFileName, setFaceFileName] = useState('');
+  const [cameraState, setCameraState] = useState<'idle' | 'capturing' | 'preview'>('idle');
+  const [cameraError, setCameraError] = useState('');
   const [onboardEmployee, { isLoading }] = useOnboardEmployeeMutation();
   const { data: departments } = useGetDepartmentsQuery();
   const { data: networks } = useGetNetworksForWizardQuery();
@@ -128,29 +131,62 @@ export default function AddEmployeePage() {
     setStep((current) => Math.max(0, current - 1) as WizardStep);
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      toast.error('Select an image file for face registration.');
-      event.target.value = '';
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+
+  useEffect(() => () => stopCamera(), [stopCamera]);
+
+  const startCamera = async () => {
+    setCameraError('');
+    stopCamera();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera not supported in this browser.');
       return;
     }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFacePreview(reader.result as string);
-      setFaceFileName(file.name);
-    };
-    reader.readAsDataURL(file);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+      setCameraState('capturing');
+    } catch {
+      setCameraError('Camera access blocked. Allow camera permission and try again.');
+    }
   };
 
-  const clearFace = () => {
-    setFacePreview(null);
-    setFaceFileName('');
-    if (fileRef.current) {
-      fileRef.current.value = '';
+  const capture = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) {
+      toast.error('Camera not ready yet.');
+      return;
     }
+    const scale = Math.min(1, 640 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setFacePreview(canvas.toDataURL('image/jpeg', 0.85));
+    stopCamera();
+    setCameraState('preview');
+  };
+
+  const retakeCamera = async () => {
+    setFacePreview(null);
+    await startCamera();
+  };
+
+  const cancelCamera = () => {
+    stopCamera();
+    setFacePreview(null);
+    setCameraState('idle');
+    setCameraError('');
   };
 
   const onSubmit = async (data: EmployeeForm) => {
@@ -300,44 +336,81 @@ export default function AddEmployeePage() {
 
       {attendanceMode === 'KIOSK' && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-          <h3 className="text-sm font-semibold text-amber-900">Kiosk Setup</h3>
+          <h3 className="text-sm font-semibold text-amber-900">Kiosk Setup — Face Registration</h3>
           <p className="mt-2 text-sm text-amber-800">
-            Kiosk attendance requires a registered face during onboarding. The employee will later use a shared approved kiosk for both check-in and check-out.
+            Kiosk attendance requires a registered face during onboarding. Ask the employee to face the camera and capture a live photo.
           </p>
 
-          <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-start">
-            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border border-amber-200 bg-white">
-              {facePreview ? (
-                <img src={facePreview} alt="Face preview" className="h-full w-full object-cover" />
-              ) : (
-                <span className="px-3 text-center text-xs text-amber-700">No face registered yet</span>
-              )}
-            </div>
-            <div className="flex-1 space-y-3">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-              <div className="flex flex-wrap gap-3">
-                <Button type="button" variant="secondary" onClick={() => fileRef.current?.click()}>
-                  {facePreview ? 'Replace Face Image' : 'Upload Face Image'}
-                </Button>
-                {facePreview && (
-                  <Button type="button" variant="ghost" onClick={clearFace}>
-                    Clear
+          <div className="mt-4">
+            {cameraState === 'idle' && (
+              <div className="flex items-center gap-4">
+                <div className="flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-amber-200 bg-white">
+                  <span className="px-3 text-center text-xs text-amber-700">No face captured yet</span>
+                </div>
+                <div className="space-y-3">
+                  {cameraError && (
+                    <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{cameraError}</p>
+                  )}
+                  <Button type="button" variant="secondary" onClick={() => void startCamera()}>
+                    Open Camera
                   </Button>
-                )}
+                  <p className="text-xs text-amber-700">
+                    Ask the employee to sit in front of the camera, then click Open Camera.
+                  </p>
+                </div>
               </div>
-              <p className="text-sm text-amber-800">
-                {faceFileName || 'Upload a clear front-facing image. This will be used immediately to complete kiosk onboarding.'}
-              </p>
-              <p className="text-xs text-amber-700">
-                HR should use a clear, front-facing image with good lighting. The wizard will not allow kiosk onboarding without this step.
-              </p>
-            </div>
+            )}
+
+            {cameraState === 'capturing' && (
+              <div className="space-y-3">
+                <div className="relative overflow-hidden rounded-xl bg-black">
+                  <video ref={videoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" />
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <defs>
+                        <mask id="add-cutout">
+                          <rect width="100" height="100" fill="white" />
+                          <ellipse cx="50" cy="47" rx="28" ry="34" fill="black" />
+                        </mask>
+                      </defs>
+                      <rect width="100" height="100" fill="rgba(0,0,0,0.45)" mask="url(#add-cutout)" />
+                    </svg>
+                    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                      <ellipse cx="50" cy="47" rx="28" ry="34" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="0.8" strokeDasharray="4 2">
+                        <animate attributeName="stroke-opacity" values="0.5;1;0.5" dur="2s" repeatCount="indefinite" />
+                      </ellipse>
+                    </svg>
+                    <span className="absolute bottom-3 left-0 right-0 text-center text-xs font-medium text-white/80 tracking-wide">
+                      Align face inside the oval
+                    </span>
+                  </div>
+                </div>
+                <canvas ref={canvasRef} className="hidden" />
+                <div className="flex gap-3">
+                  <Button type="button" onClick={capture}>Capture Photo</Button>
+                  <Button type="button" variant="secondary" onClick={cancelCamera}>Cancel</Button>
+                </div>
+              </div>
+            )}
+
+            {cameraState === 'preview' && facePreview && (
+              <div className="space-y-3">
+                <canvas ref={canvasRef} className="hidden" />
+                <div className="flex items-start gap-4">
+                  <img src={facePreview} alt="Captured face" className="h-32 w-32 rounded-xl border border-gray-200 object-cover shadow-sm" />
+                  <div className="flex-1 space-y-1">
+                    <p className="text-sm font-medium text-green-800">Photo captured</p>
+                    <p className="text-xs text-amber-700">
+                      Face looks clear? Click Continue to proceed. Otherwise retake.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <Button type="button" variant="secondary" onClick={() => void retakeCamera()}>Retake</Button>
+                  <Button type="button" variant="ghost" onClick={cancelCamera}>Clear</Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
