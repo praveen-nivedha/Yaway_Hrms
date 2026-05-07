@@ -96,13 +96,15 @@ This works for field teams too — you can define multiple locations (client sit
 
 ---
 
-**Method C — Kiosk with Face Recognition**
+**Method C — Kiosk with Face Verification**
 
 *Best for: Manufacturing units, factories, warehouses, or any workplace where employees don't use a personal phone or laptop.*
 
-A shared tablet or screen is placed at the office entrance. Employees walk up to it, look at the camera, and the system recognises their face automatically. Attendance is recorded instantly — no employee ID to type, no card to swipe, no PIN to enter.
+A shared tablet or screen is placed at the office entrance. The employee walks up, types their employee code (e.g. `EMP001`), and clicks **Check In** or **Check Out**. At that moment, the kiosk camera captures their face and verifies that the person standing there matches the employee registered in the system.
 
-Because it uses face recognition, one employee cannot mark attendance on behalf of another (a problem known as "buddy punching"). The system identifies each person individually.
+If the face matches, attendance is recorded. If it does not match, the check-in is rejected.
+
+Because of the face verification step, one employee cannot mark attendance on behalf of another (a problem known as "buddy punching"). Even if someone knows a colleague's employee code, the live face scan will catch the mismatch.
 
 ---
 
@@ -136,7 +138,6 @@ When a leave is approved, the balance is automatically deducted. There is no man
 
 Each employee has a balance for every leave type. HR can see and manage these balances — top them up at the start of a new year, carry forward unused leaves, or encash them when an employee exits.
 
-HR can also view a leave calendar across the team to spot situations where too many people from the same department are on leave at the same time, before approving.
 
 ---
 
@@ -224,7 +225,7 @@ The claim is submitted and HR is notified to review it.
 
 **For HR:**
 
-HR sees all pending claims from all employees. They can approve, reject, or mark claims as reimbursed once the money has been paid out. There is also an option to export all expense data to a spreadsheet (CSV file) — useful for sharing with the accounts team or auditors. The export can be filtered by status (approved, pending, reimbursed) or date range.
+HR sees all pending claims from all employees. They can approve, reject, or mark claims as reimbursed once the money has been paid out. There is also an option to export all expense data to a spreadsheet (CSV file) — useful for sharing with the accounts team or auditors. The export can be filtered by status (approved, pending, reimbursed).
 
 **Privacy:** Employees can only see their own expense claims. They cannot see what their colleagues are claiming.
 
@@ -241,7 +242,7 @@ It is especially useful for:
 - Remote or hybrid teams where managers cannot see employees working
 - Generating timesheets at the end of the month
 
-Employees can edit or delete their own logs. Managers can view logs across their team.
+Employees can edit or delete their own logs. Department heads and HR staff can view logs across the organisation.
 
 ---
 
@@ -286,11 +287,11 @@ HR creates a job posting inside the system — job title, description, which dep
 Candidates are added to the system as they apply (name, email, resume link, cover letter). Each application moves through a defined hiring pipeline:
 
 ```
-Applied → Screening → Interview → Offer Extended → Hired
+Applied → Screening → Interview → Offer Extended
                                                ↘ Rejected
 ```
 
-HR updates the stage as the candidate progresses. When a candidate is marked as **Hired**, the system can automatically trigger the employee onboarding flow — creating their account and sending them a welcome email — so there is no duplication of effort between the recruitment team and HR.
+HR updates the stage as the candidate progresses. When a candidate reaches **Offer Extended**, HR can manually trigger the employee onboarding flow — creating their account and sending them a welcome email — so there is no duplication of effort between the recruitment team and HR.
 
 ---
 
@@ -298,7 +299,7 @@ HR updates the stage as the candidate progresses. When a candidate is marked as 
 
 > *"Structured feedback cycles, tracked and stored — not lost in email threads."*
 
-HR or managers create a review cycle and assign a reviewer to each employee, along with a deadline. The reviewer logs in, reads the employee's profile, and submits a rating and written feedback.
+HR or managers create a review cycle and assign a reviewer to each employee. The reviewer logs in, reads the employee's profile, and submits a rating and written feedback.
 
 HR gets a full dashboard of all reviews — who has been reviewed, who is pending, what ratings were given, and who did the reviewing. This is useful for:
 - Annual appraisals
@@ -334,7 +335,7 @@ Emails are sent through your company's email account (Gmail, Outlook, or any bus
 
 HR admins can open the Notification Logs page and see every email that was sent — when it was sent, to whom, for which event, and whether it was successfully delivered or failed.
 
-This is useful when an employee says "I never got my payslip email." HR can look it up in the log, confirm whether it was sent and delivered, and resend if needed.
+This is useful when an employee says "I never got my payslip email." HR can look it up in the log and confirm whether it was sent and whether delivery succeeded or failed.
 
 ---
 
