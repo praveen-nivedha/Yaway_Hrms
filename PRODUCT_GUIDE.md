@@ -252,13 +252,17 @@ Employees can edit or delete their own logs. Department heads and HR staff can v
 
 Before the Kiosk (face recognition) attendance mode can recognise an employee, their face needs to be registered. This is done by an HR Admin once per employee:
 
-1. HR opens the employee's profile
-2. Clicks "Register Face"
-3. Captures a photo through the browser camera
+1. HR opens the employee's profile page
+2. In the **Face Registration** panel, clicks **Open Camera** — the browser webcam turns on
+3. The employee looks directly at the camera; an oval guide helps with framing
+4. HR clicks **Capture Photo** — a preview is shown
+5. If the photo is clear, HR clicks **Register Face** to save it; otherwise clicks **Retake**
 
-The system does not store the raw photograph. Instead, it converts the face into a mathematical representation (a set of numbers describing the face's geometry). This is what gets matched when the employee stands at the kiosk — the system compares the live face to the stored representation and confirms identity.
+To re-register (for example if the employee changes appearance significantly), HR first clicks **Delete Face** on the profile, then goes through the capture flow again. The system does not allow a second registration while a face is already stored.
 
-This is similar to how your phone's Face ID works.
+The system does not store the raw photograph. Instead, it converts the face into a mathematical representation (128 geometric measurements of the face). This is what gets matched when the employee stands at the kiosk — the system compares the live capture to the stored measurements and confirms identity.
+
+This is similar to how your phone's Face ID works. Because it uses facial geometry rather than pixel brightness, it works reliably under different lighting conditions.
 
 ---
 

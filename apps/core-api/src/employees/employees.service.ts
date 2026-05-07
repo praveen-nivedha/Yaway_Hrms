@@ -153,6 +153,15 @@ export class EmployeesService {
     return { success: true, message: 'Face registered successfully' };
   }
 
+  async deleteFace(id: string, organizationId: string) {
+    await this.findOne(id, organizationId);
+    await this.prisma.employee.update({
+      where: { id },
+      data: { faceEncoding: null },
+    });
+    return { success: true, message: 'Face removed successfully' };
+  }
+
   async setRole(
     id: string,
     organizationId: string,

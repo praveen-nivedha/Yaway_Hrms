@@ -41,14 +41,17 @@ export default function ShiftsPage() {
   const editTypeForm = useForm({ defaultValues: { name: '', startTime: '', endTime: '', totalHours: 8 } });
   const assignForm = useForm({ defaultValues: { employeeId: '', shiftTypeId: '', effectiveFrom: '' } });
 
+  const timePattern = { value: /^\d{2}:\d{2}$/, message: 'Use HH:MM format (e.g. 09:00)' };
+
   const onCreateType = async (data: any) => {
     try {
-      await createShiftType(data).unwrap();
+      await createShiftType({ ...data, totalHours: Number(data.totalHours) }).unwrap();
       toast.success('Shift type created');
       setCreateTypeModal(false);
       typeForm.reset();
-    } catch {
-      toast.error('Failed to create shift type');
+    } catch (err: any) {
+      const msg = err?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to create shift type'));
     }
   };
 
@@ -59,11 +62,12 @@ export default function ShiftsPage() {
 
   const onEditType = async (data: any) => {
     try {
-      await updateShiftType({ id: editType.id, data }).unwrap();
+      await updateShiftType({ id: editType.id, data: { ...data, totalHours: Number(data.totalHours) } }).unwrap();
       toast.success('Shift type updated');
       setEditType(null);
-    } catch {
-      toast.error('Failed to update shift type');
+    } catch (err: any) {
+      const msg = err?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to update shift type'));
     }
   };
 
@@ -83,8 +87,9 @@ export default function ShiftsPage() {
       toast.success('Shift assigned');
       setCreateAssignModal(false);
       assignForm.reset();
-    } catch {
-      toast.error('Failed to assign shift');
+    } catch (err: any) {
+      const msg = err?.data?.message;
+      toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to assign shift'));
     }
   };
 
@@ -148,16 +153,20 @@ export default function ShiftsPage() {
       {tab === 'types' && (loadingTypes ? <Spinner /> : <Table columns={typeColumns} data={types ?? []} />)}
       {tab === 'assignments' && (loadingAssignments ? <Spinner /> : <Table columns={assignColumns} data={assignments ?? []} />)}
 
-      <Modal open={createTypeModal} onClose={() => setCreateTypeModal(false)} title="Create Shift Type"
+      <Modal open={createTypeModal} onClose={() => { setCreateTypeModal(false); typeForm.reset(); }} title="Create Shift Type"
         footer={<>
-          <Button variant="secondary" onClick={() => setCreateTypeModal(false)}>Cancel</Button>
+          <Button variant="secondary" onClick={() => { setCreateTypeModal(false); typeForm.reset(); }}>Cancel</Button>
           <Button onClick={typeForm.handleSubmit(onCreateType)} disabled={creatingType}>Create</Button>
         </>}>
         <form className="space-y-3">
-          <Input label="Name" {...typeForm.register('name')} />
-          <Input label="Start Time (HH:MM)" {...typeForm.register('startTime')} placeholder="09:00" />
-          <Input label="End Time (HH:MM)" {...typeForm.register('endTime')} placeholder="18:00" />
-          <Input label="Total Hours" type="number" {...typeForm.register('totalHours', { valueAsNumber: true })} />
+          <Input label="Name" {...typeForm.register('name', { required: 'Name is required' })}
+            error={typeForm.formState.errors.name?.message} />
+          <Input label="Start Time" {...typeForm.register('startTime', { required: 'Required', pattern: timePattern })}
+            placeholder="09:00" error={typeForm.formState.errors.startTime?.message} />
+          <Input label="End Time" {...typeForm.register('endTime', { required: 'Required', pattern: timePattern })}
+            placeholder="18:00" error={typeForm.formState.errors.endTime?.message} />
+          <Input label="Total Hours" type="number" {...typeForm.register('totalHours', { required: 'Required', min: { value: 0.5, message: 'Min 0.5' } })}
+            error={typeForm.formState.errors.totalHours?.message} />
         </form>
       </Modal>
 
@@ -167,28 +176,35 @@ export default function ShiftsPage() {
           <Button onClick={editTypeForm.handleSubmit(onEditType)} disabled={updatingType}>Save</Button>
         </>}>
         <form className="space-y-3">
-          <Input label="Name" {...editTypeForm.register('name')} />
-          <Input label="Start Time (HH:MM)" {...editTypeForm.register('startTime')} placeholder="09:00" />
-          <Input label="End Time (HH:MM)" {...editTypeForm.register('endTime')} placeholder="18:00" />
-          <Input label="Total Hours" type="number" {...editTypeForm.register('totalHours', { valueAsNumber: true })} />
+          <Input label="Name" {...editTypeForm.register('name', { required: 'Name is required' })}
+            error={editTypeForm.formState.errors.name?.message} />
+          <Input label="Start Time" {...editTypeForm.register('startTime', { required: 'Required', pattern: timePattern })}
+            placeholder="09:00" error={editTypeForm.formState.errors.startTime?.message} />
+          <Input label="End Time" {...editTypeForm.register('endTime', { required: 'Required', pattern: timePattern })}
+            placeholder="18:00" error={editTypeForm.formState.errors.endTime?.message} />
+          <Input label="Total Hours" type="number" {...editTypeForm.register('totalHours', { required: 'Required', min: { value: 0.5, message: 'Min 0.5' } })}
+            error={editTypeForm.formState.errors.totalHours?.message} />
         </form>
       </Modal>
 
-      <Modal open={createAssignModal} onClose={() => setCreateAssignModal(false)} title="Assign Shift"
+      <Modal open={createAssignModal} onClose={() => { setCreateAssignModal(false); assignForm.reset(); }} title="Assign Shift"
         footer={<>
-          <Button variant="secondary" onClick={() => setCreateAssignModal(false)}>Cancel</Button>
+          <Button variant="secondary" onClick={() => { setCreateAssignModal(false); assignForm.reset(); }}>Cancel</Button>
           <Button onClick={assignForm.handleSubmit(onCreateAssignment)} disabled={creatingAssign}>Assign</Button>
         </>}>
         <form className="space-y-3">
-          <Select label="Employee" {...assignForm.register('employeeId')}>
+          <Select label="Employee" {...assignForm.register('employeeId', { required: 'Select an employee' })}
+            error={assignForm.formState.errors.employeeId?.message}>
             <option value="">Select employee...</option>
             {employees?.map((e) => <option key={e.id} value={e.id}>{e.firstName} {e.lastName}</option>)}
           </Select>
-          <Select label="Shift Type" {...assignForm.register('shiftTypeId')}>
+          <Select label="Shift Type" {...assignForm.register('shiftTypeId', { required: 'Select a shift type' })}
+            error={assignForm.formState.errors.shiftTypeId?.message}>
             <option value="">Select shift...</option>
             {types?.map((t: any) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
-          <Input label="Effective From" type="date" {...assignForm.register('effectiveFrom')} />
+          <Input label="Effective From" type="date" {...assignForm.register('effectiveFrom', { required: 'Date is required' })}
+            error={assignForm.formState.errors.effectiveFrom?.message} />
         </form>
       </Modal>
     </div>

@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -200,5 +201,14 @@ export class EmployeesController {
       req.user.organizationId,
       body.imageBase64,
     );
+  }
+
+  @Delete(':id/face')
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
+  async deleteFace(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.employeesService.deleteFace(id, req.user.organizationId);
   }
 }

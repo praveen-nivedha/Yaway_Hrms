@@ -23,7 +23,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: 'Leave', path: '/leave', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'LV' },
   { label: 'Payroll', path: '/payroll', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'PY' },
   { label: 'Salary Advance', path: '/payroll/advance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'SA' },
-  { label: 'Shifts', path: '/shifts', roles: ['SUPER_ADMIN', 'HR_ADMIN'], icon: 'SH' },
+  { label: 'Shifts', path: '/shifts', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'SH' },
   { label: 'Expenses', path: '/expenses', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], icon: 'EX' },
   { label: 'Recruitment', path: '/recruitment', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER'], feature: 'recruitment', icon: 'RC' },
   { label: 'Performance', path: '/performance', roles: ['SUPER_ADMIN', 'HR_ADMIN', 'HR_MANAGER', 'DEPT_HEAD'], feature: 'performance', icon: 'PF' },

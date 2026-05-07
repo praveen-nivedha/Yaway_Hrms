@@ -22,7 +22,7 @@ The left sidebar shows only the sections your role can access. The sections are:
 | Work Log | All roles |
 | Announcements | All roles (if feature enabled) |
 | Departments | HR Admin, Super Admin |
-| Shifts | HR Admin, Super Admin, HR Manager |
+| Shifts | HR Admin, Super Admin, HR Manager (assignments only) |
 | Recruitment | HR Admin, Super Admin (if feature enabled) |
 | Performance | HR Admin, Super Admin, Dept Head (if feature enabled) |
 | Notifications | All roles |
@@ -184,7 +184,13 @@ Code, Status, Email, Phone, Department, Joining Date, Employment Type, Attendanc
 
 - **Linked Account** — Login email, role, account status. HR Admin and above can change the role here using the dropdown + **Update Role** button.
 - **Employment Status** — HR Admin and above can change the status (Active / On Leave) using the dropdown + **Update Status** button. Use the **Manage Offboarding** button to begin the separation process.
-- **Face Registration** — HR Admin and above see this section. Click **Select Photo**, choose a clear front-facing image, then click **Register Face** to register or update the employee's face for Kiosk attendance.
+- **Face Registration** — HR Admin and above see this section. Face registration uses a live camera capture flow:
+  1. If no face is registered: a dashed placeholder box is shown. Click **Open Camera** to start the live webcam feed.
+  2. An oval guide appears over the video — position the employee's face inside it.
+  3. Click **Capture Photo** — a still preview is taken.
+  4. Review the preview. Click **Register Face** to confirm, or **Retake** to try again, or **Cancel** to abandon.
+  5. Once registered, a green **Face Registered** badge replaces the capture panel. The camera buttons are no longer available.
+  6. To re-register, first click **Delete Face** and confirm the inline prompt ("Are you sure?") — only then does the capture panel reappear.
 
 ### How to edit employee details
 Click the **Edit** button (top-right, HR Admin and above). A modal opens with all editable fields:
@@ -634,39 +640,56 @@ To delete a department, click **Delete** (confirmation required).
 ## 12. Shifts
 
 **URL:** `/shifts`  
-**Access:** HR Admin, Super Admin (manage); HR Manager (view)
+**Access:** Super Admin, HR Admin, HR Manager (see role split below)
 
 This page has two tabs: **Shift Types** and **Assignments**.
+
+**Role split:**
+| Action | Super Admin | HR Admin | HR Manager |
+|---|---|---|---|
+| View shift types and assignments | ✓ | ✓ | ✓ |
+| Create / Edit / Delete shift types | ✓ | ✓ | — |
+| Assign shift to employee | ✓ | ✓ | ✓ |
+| Remove shift assignment | ✓ | ✓ | ✓ |
+
+> **Important:** You must create at least one Shift Type before you can assign shifts to employees.
 
 ---
 
 ### Tab 1 — Shift Types
 
-A table of defined shifts: Name, Start time, End time, Total Hours.
+A table of defined shifts: Name, Start, End, Total Hours.
+
+*The **+ Shift Type** button and Edit/Delete buttons on rows are visible to HR Admin and Super Admin only.*
 
 ### How to create a shift type
-1. Click **+ Shift Type**
+1. Click **+ Shift Type** (top-right)
 2. Enter the **Name** (e.g. "Morning Shift")
-3. Enter **Start Time** and **End Time** in HH:MM format (e.g. `09:00`, `18:00`)
-4. Enter **Total Hours** (default 8)
-5. Click **Create**
+3. Enter **Start Time** in `HH:MM` format (e.g. `09:00`)
+4. Enter **End Time** in `HH:MM` format (e.g. `18:00`)
+5. Enter **Total Hours** (e.g. `8`)
+6. Click **Create**
 
-To edit, click **Edit**. To delete, click **Delete**.
+All four fields are required. Start Time and End Time must be in exact `HH:MM` format (two-digit hour and two-digit minute) — entering `9:00` instead of `09:00` will show a validation error.
+
+To edit, click **Edit** on the row. To delete, click **Delete** (confirmation required).
 
 ---
 
 ### Tab 2 — Assignments
 
-A table of which shift each employee is assigned to: Employee, Shift, Effective From.
+A table of which shift each employee is on: Employee Name, Shift, Effective From.
+
+*The **+ Assign Shift** button and **Remove** buttons are visible to HR Admin, Super Admin, and HR Manager.*
 
 ### How to assign a shift
 1. Click **+ Assign Shift**
-2. Select the **Employee**
-3. Select the **Shift Type**
-4. Pick the **Effective From** date
+2. Select the **Employee** (required)
+3. Select the **Shift Type** (required — must exist; create one in Tab 1 first)
+4. Pick the **Effective From** date (required)
 5. Click **Assign**
 
-To remove an assignment, click **Remove**.
+To remove an assignment, click **Remove** on the row (confirmation required).
 
 ---
 

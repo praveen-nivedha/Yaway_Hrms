@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
@@ -30,11 +30,18 @@ const faceApi = api.injectEndpoints({
       }),
       invalidatesTags: ['Employee'],
     }),
+    deleteFace: builder.mutation<{ success: boolean; message: string }, { id: string }>({
+      query: ({ id }) => ({
+        url: `/employees/${id}/face`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Employee'],
+    }),
   }),
   overrideExisting: false,
 });
 
-const { useRegisterFaceMutation } = faceApi;
+const { useRegisterFaceMutation, useDeleteFaceMutation } = faceApi;
 
 const maskPan = (pan?: string | null) => pan ? `${pan.slice(0, 2)}XXXXXXX${pan.slice(-1)}` : '-';
 const maskAadhaar = (n?: string | null) => n ? `XXXX XXXX ${n.slice(-4)}` : '-';
@@ -49,6 +56,255 @@ const statusVariant: Record<UserFacingEmployeeStatus, 'green' | 'yellow' | 'gray
   TERMINATED: 'red',
 };
 type UserFacingEmployeeStatus = 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED' | 'TERMINATED';
+type CameraState = 'idle' | 'capturing' | 'preview';
+
+// ─── Face Registration Panel ──────────────────────────────────────────────────
+
+function FaceRegistrationPanel({ employeeId, hasface }: { employeeId: string; hasface: boolean }) {
+  const [registerFace, { isLoading: registering }] = useRegisterFaceMutation();
+  const [deleteFace, { isLoading: deleting }] = useDeleteFaceMutation();
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const [cameraState, setCameraState] = useState<CameraState>('idle');
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [cameraError, setCameraError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+
+  useEffect(() => () => stopCamera(), [stopCamera]);
+
+  const startCamera = async () => {
+    setCameraError('');
+    stopCamera();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+      setCameraState('capturing');
+    } catch {
+      setCameraError('Camera access blocked. Allow camera permission and try again.');
+    }
+  };
+
+  const capture = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) {
+      toast.error('Camera not ready yet.');
+      return;
+    }
+    const scale = Math.min(1, 640 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setCapturedImage(canvas.toDataURL('image/jpeg', 0.85));
+    stopCamera();
+    setCameraState('preview');
+  };
+
+  const retake = async () => {
+    setCapturedImage(null);
+    await startCamera();
+  };
+
+  const cancel = () => {
+    stopCamera();
+    setCapturedImage(null);
+    setCameraState('idle');
+    setCameraError('');
+  };
+
+  const handleRegister = async () => {
+    if (!capturedImage) return;
+    try {
+      await registerFace({ id: employeeId, imageBase64: capturedImage }).unwrap();
+      toast.success('Face registered successfully');
+      setCapturedImage(null);
+      setCameraState('idle');
+    } catch (err: unknown) {
+      const msg =
+        typeof err === 'object' && err !== null && 'data' in err
+          ? (err as { data?: { message?: string } }).data?.message
+          : undefined;
+      toast.error(msg ?? 'No face detected. Try again with better lighting.');
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteFace({ id: employeeId }).unwrap();
+      toast.success('Face removed');
+      setConfirmDelete(false);
+    } catch {
+      toast.error('Failed to remove face');
+    }
+  };
+
+  // ── Registered state ────────────────────────────────────────────────────────
+  if (hasface) {
+    return (
+      <div className="rounded-lg border border-gray-200 bg-white p-6">
+        <h2 className="text-sm font-semibold text-gray-800">Face Registration</h2>
+
+        <div className="mt-4 flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3">
+          <svg className="h-5 w-5 shrink-0 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <div>
+            <p className="text-sm font-medium text-green-800">Face registered</p>
+            <p className="text-xs text-green-700">Kiosk attendance is enabled for this employee.</p>
+          </div>
+        </div>
+
+        <div className="mt-4 border-t border-gray-100 pt-4">
+          <p className="text-xs text-gray-500">
+            To re-register with a new face, delete the current registration first.
+          </p>
+          {!confirmDelete ? (
+            <Button size="sm" variant="danger" className="mt-3" onClick={() => setConfirmDelete(true)}>
+              Delete Face
+            </Button>
+          ) : (
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-xs text-red-600 font-medium">Are you sure?</span>
+              <Button size="sm" variant="danger" onClick={handleDelete} disabled={deleting}>
+                {deleting ? 'Deleting...' : 'Yes, Delete'}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Idle — no face registered ────────────────────────────────────────────────
+  if (cameraState === 'idle') {
+    return (
+      <div className="rounded-lg border border-gray-200 bg-white p-6">
+        <h2 className="text-sm font-semibold text-gray-800">Face Registration</h2>
+        <p className="mt-1 text-xs text-gray-500">
+          Required for kiosk attendance. Captures a live face encoding from the camera.
+        </p>
+
+        {cameraError && (
+          <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{cameraError}</p>
+        )}
+
+        <div className="mt-4 flex items-center gap-3 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-5">
+          <svg className="h-8 w-8 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+          </svg>
+          <div className="flex-1">
+            <p className="text-sm font-medium text-gray-700">No face registered</p>
+            <p className="text-xs text-gray-500">Ask the employee to face the camera and click Open Camera.</p>
+          </div>
+          <Button size="sm" onClick={startCamera}>Open Camera</Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Capturing — live camera feed ─────────────────────────────────────────────
+  if (cameraState === 'capturing') {
+    return (
+      <div className="rounded-lg border border-gray-200 bg-white p-6">
+        <h2 className="text-sm font-semibold text-gray-800">Face Registration</h2>
+        <p className="mt-1 text-xs text-gray-500">Ask the employee to look directly at the camera.</p>
+
+        <div className="relative mt-4 overflow-hidden rounded-xl bg-black">
+          <video ref={videoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" />
+          {/* oval guide */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <defs>
+                <mask id="reg-cutout">
+                  <rect width="100" height="100" fill="white" />
+                  <ellipse cx="50" cy="47" rx="28" ry="34" fill="black" />
+                </mask>
+              </defs>
+              <rect width="100" height="100" fill="rgba(0,0,0,0.45)" mask="url(#reg-cutout)" />
+            </svg>
+            <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <ellipse cx="50" cy="47" rx="28" ry="34" fill="none" stroke="rgba(255,255,255,0.85)" strokeWidth="0.8" strokeDasharray="4 2">
+                <animate attributeName="stroke-opacity" values="0.5;1;0.5" dur="2s" repeatCount="indefinite" />
+              </ellipse>
+            </svg>
+            <span className="absolute bottom-3 left-0 right-0 text-center text-xs font-medium text-white/80 tracking-wide">
+              Align face inside the oval
+            </span>
+          </div>
+        </div>
+        <canvas ref={canvasRef} className="hidden" />
+
+        <div className="mt-4 flex gap-3">
+          <Button onClick={capture}>Capture Photo</Button>
+          <Button variant="secondary" onClick={cancel}>Cancel</Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Preview — photo taken, awaiting confirmation ──────────────────────────────
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-6">
+      <h2 className="text-sm font-semibold text-gray-800">Face Registration</h2>
+      <p className="mt-1 text-xs text-gray-500">Review the photo before registering.</p>
+
+      <canvas ref={canvasRef} className="hidden" />
+
+      <div className="mt-4 flex items-start gap-4">
+        {capturedImage && (
+          <img
+            src={capturedImage}
+            alt="Captured face"
+            className="h-32 w-32 rounded-xl border border-gray-200 object-cover shadow-sm"
+          />
+        )}
+        <div className="flex-1 space-y-1">
+          <p className="text-sm font-medium text-gray-800">Photo captured</p>
+          <p className="text-xs text-gray-500">
+            If the face is clear and well-lit, click <strong>Register Face</strong>.
+            Otherwise click <strong>Retake</strong> to try again.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex gap-3">
+        <Button onClick={handleRegister} disabled={registering}>
+          {registering ? 'Registering...' : 'Register Face'}
+        </Button>
+        <Button variant="secondary" onClick={retake} disabled={registering}>
+          Retake
+        </Button>
+        <Button variant="secondary" onClick={cancel} disabled={registering}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function EmployeeDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -60,12 +316,9 @@ export default function EmployeeDetailPage() {
   const [setEmployeeRole, { isLoading: savingRole }] = useSetEmployeeRoleMutation();
   const [updateEmployee, { isLoading: saving }] = useUpdateEmployeeMutation();
   const [updateEmployeeStatus, { isLoading: savingStatus }] = useUpdateEmployeeStatusMutation();
-  const [registerFace, { isLoading: registering }] = useRegisterFaceMutation();
   const [roleDraft, setRoleDraft] = useState<User['role'] | null>(null);
   const [statusDraft, setStatusDraft] = useState<(typeof STATUS_OPTIONS)[number]>('ACTIVE');
-  const [preview, setPreview] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const { register, handleSubmit, reset, watch } = useForm();
 
@@ -113,7 +366,6 @@ export default function EmployeeDetailPage() {
       toast.error('Register the employee face first, then switch attendance mode to kiosk.');
       return;
     }
-
     const payload = Object.fromEntries(
       Object.entries(data).filter(([, v]) => v !== '' && v !== undefined),
     );
@@ -124,30 +376,6 @@ export default function EmployeeDetailPage() {
     } catch (err: any) {
       const msg = err?.data?.message;
       toast.error(Array.isArray(msg) ? msg[0] : (msg ?? 'Failed to update employee'));
-    }
-  };
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPreview(reader.result as string);
-    reader.readAsDataURL(file);
-  };
-
-  const handleRegisterFace = async () => {
-    if (!preview) { toast.error('Please select a photo first'); return; }
-    try {
-      await registerFace({ id: employeeId, imageBase64: preview }).unwrap();
-      toast.success('Face registered successfully');
-      setPreview(null);
-    } catch (error: unknown) {
-      const message =
-        typeof error === 'object' && error !== null && 'data' in error &&
-        typeof (error as { data?: { message?: string } }).data?.message === 'string'
-          ? (error as { data: { message: string } }).data.message
-          : 'Failed to register face';
-      toast.error(message);
     }
   };
 
@@ -171,12 +399,8 @@ export default function EmployeeDetailPage() {
 
   const handleSaveStatus = async () => {
     if (!employee) return;
-
     try {
-      await updateEmployeeStatus({
-        id: employee.id,
-        status: statusDraft,
-      }).unwrap();
+      await updateEmployeeStatus({ id: employee.id, status: statusDraft }).unwrap();
       toast.success('Employee status updated');
     } catch (error: unknown) {
       const message =
@@ -317,11 +541,7 @@ export default function EmployeeDetailPage() {
                 <Button
                   size="sm"
                   onClick={handleSaveStatus}
-                  disabled={
-                    savingStatus ||
-                    statusDraft === employee.status ||
-                    isOffboarded
-                  }
+                  disabled={savingStatus || statusDraft === employee.status || isOffboarded}
                 >
                   {savingStatus ? 'Saving...' : 'Update Status'}
                 </Button>
@@ -347,34 +567,10 @@ export default function EmployeeDetailPage() {
           )}
 
           {canRegisterFace && (
-            <div className="rounded-lg border border-gray-200 bg-white p-6">
-              <h2 className="text-sm font-semibold text-gray-800">Face Registration</h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Upload a clear front-facing photo for attendance verification.
-              </p>
-
-              <div className="mt-4 flex items-start gap-4">
-                {preview ? (
-                  <img src={preview} alt="Preview" className="h-24 w-24 rounded-lg border border-gray-200 object-cover" />
-                ) : (
-                  <div className="flex h-24 w-24 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-center text-xs text-gray-400">
-                    {employee.faceEncoding ? 'Registered' : 'No photo'}
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-                  <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>
-                    {preview ? 'Change Photo' : 'Select Photo'}
-                  </Button>
-                  {preview && (
-                    <Button size="sm" onClick={handleRegisterFace} disabled={registering}>
-                      {registering ? 'Registering...' : 'Register Face'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <FaceRegistrationPanel
+              employeeId={employeeId}
+              hasface={!!employee.faceEncoding}
+            />
           )}
         </section>
       </div>
@@ -446,7 +642,7 @@ export default function EmployeeDetailPage() {
                 <option value="KIOSK">Kiosk</option>
               </select>
               <p className={`mt-1 text-xs ${((attendanceModeDraft ?? employee?.attendanceMode) === 'KIOSK' && !employee?.faceEncoding) ? 'text-amber-600' : 'text-gray-400'}`}>
-                Kiosk attendance can be assigned only after face registration. If face is missing, register it in the panel above first.
+                Kiosk attendance can be assigned only after face registration.
               </p>
             </div>
           </div>
