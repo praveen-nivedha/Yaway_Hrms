@@ -38,7 +38,7 @@ const schema = z.object({
   employeeCode: z.string().min(1, 'Employee code required'),
   departmentId: z.string().min(1, 'Department required'),
   joiningDate: z.string().min(1, 'Joining date required'),
-  employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN']),
+  employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT']),
   attendanceMode: z.enum(['IP_WHITELIST', 'GEO_FENCE', 'KIOSK']),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   panNumber: z.string().optional(),
@@ -233,7 +233,6 @@ export default function AddEmployeePage() {
           <option value="FULL_TIME">Full Time</option>
           <option value="PART_TIME">Part Time</option>
           <option value="CONTRACT">Contract</option>
-          <option value="INTERN">Intern</option>
         </Select>
       </div>
 

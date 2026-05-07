@@ -104,19 +104,52 @@ cd "S:/Yaway Projects/yaway-HRMS/apps/document-service"
 pnpm dev
 ```
 
-### Face Service (kiosk face recognition)
+### Face Service (face registration + kiosk attendance)
+
+Required for two features:
+- **Face Registration** — HR opens an employee's profile, clicks *Open Camera*, captures a photo, and registers the employee's face. The browser webcam is used directly (no file upload).
+- **Kiosk Attendance** — employee types their code at the kiosk tablet; the face-service verifies the live capture matches the registered face.
+
+> **Camera note:** Browsers only allow webcam access on `localhost` or HTTPS. In dev (`localhost:5173`) it works without any extra config. In production, HTTPS is required (Cloudflare proxy covers this automatically).
+
+#### Option A — Docker (recommended on Windows)
+
+Since Docker is already running for Redis, this is the easiest path — no Python setup required:
+
+```bash
+cd "S:/Yaway Projects/yaway-HRMS"
+docker compose up face-service -d
+```
+
+First run builds the image automatically (takes 3–5 minutes). Subsequent starts are instant.
+
+#### Option B — Native Python
+
+Only use this if you prefer not to run Docker for the face service.
+
+**Prerequisites (Windows — one time):**
+1. Python 3.11 (not 3.12+ — dlib wheels may not be available)
+   - Download from python.org; tick "Add to PATH" during install
+2. CMake: `winget install Kitware.CMake`
+3. Visual Studio Build Tools with the **C++ workload**:
+   - Download from visualstudio.microsoft.com → Build Tools
+   - During install, select **Desktop development with C++**
+   - This takes ~2 GB and 10–20 minutes
+
+Then install dependencies:
+```bash
+cd "S:/Yaway Projects/yaway-HRMS/apps/face-service"
+pip install dlib        # compiles from source — takes 5–10 min
+pip install -r requirements.txt
+```
+
+Start the service:
 ```bash
 cd "S:/Yaway Projects/yaway-HRMS"
 pnpm dev:face
 ```
 
-First time only — install Python dependencies:
-```bash
-cd "S:/Yaway Projects/yaway-HRMS/apps/face-service"
-pip install -r requirements.txt
-```
-
-> On Windows: avoid `uvicorn --reload` if you see `WinError 5`. Use `pnpm dev:face` from the root instead.
+> On Windows: if you see `WinError 5`, use `pnpm dev:face` from the root instead of running uvicorn directly.
 
 ---
 

@@ -15,7 +15,7 @@ export default function WorklogAdminPage() {
   );
 
   const statusColor: Record<string, 'gray' | 'yellow' | 'green'> = {
-    PENDING: 'gray', IN_PROGRESS: 'yellow', COMPLETED: 'green',
+    TODO: 'gray', IN_PROGRESS: 'yellow', DONE: 'green',
   };
 
   return (
@@ -66,7 +66,7 @@ export default function WorklogAdminPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-medium text-gray-900">{log.title}</h3>
-                    <Badge label={log.status ?? 'PENDING'} variant={statusColor[log.status ?? 'PENDING']} />
+                    <Badge label={log.status ?? 'TODO'} variant={statusColor[log.status ?? 'TODO']} />
                     {log.billable && (
                       <span className="text-xs bg-green-50 text-green-700 border border-green-200 rounded px-1.5 py-0.5">Billable</span>
                     )}

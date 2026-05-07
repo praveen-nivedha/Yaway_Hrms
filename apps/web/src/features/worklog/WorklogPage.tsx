@@ -76,7 +76,7 @@ export default function WorklogPage() {
   };
 
   const statusColor: Record<string, 'gray' | 'yellow' | 'green'> = {
-    PENDING: 'gray', IN_PROGRESS: 'yellow', COMPLETED: 'green',
+    TODO: 'gray', IN_PROGRESS: 'yellow', DONE: 'green',
   };
 
   if (isLoading) return <Spinner />;
@@ -140,11 +140,11 @@ export default function WorklogPage() {
                 {log.projectName && <p className="text-xs text-gray-400">{log.projectName}{log.clientName ? ` · ${log.clientName}` : ''}{log.billable ? ' · Billable' : ''}</p>}
               </div>
               <div className="flex items-center gap-2">
-                <Badge label={log.status ?? 'PENDING'} variant={statusColor[log.status ?? 'PENDING']} />
+                <Badge label={log.status ?? 'TODO'} variant={statusColor[log.status ?? 'TODO']} />
                 {log.status === 'IN_PROGRESS' && log.startTime && (
                   <TaskTimer startTime={log.startTime} />
                 )}
-                {log.status === 'PENDING' && (
+                {log.status === 'TODO' && (
                   <>
                     <Button size="sm" variant="secondary" onClick={() => handleStart(log.id)}>Start</Button>
                     <Button size="sm" variant="secondary" onClick={() => openEdit(log)}>Edit</Button>
