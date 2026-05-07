@@ -80,6 +80,14 @@ function FaceRegistrationPanel({ employeeId, hasface }: { employeeId: string; ha
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
+  // Wire stream to video element after it renders (videoRef is null while state === 'idle')
+  useEffect(() => {
+    if (cameraState === 'capturing' && streamRef.current && videoRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [cameraState]);
+
   const startCamera = async () => {
     setCameraError('');
     stopCamera();
@@ -93,10 +101,6 @@ function FaceRegistrationPanel({ employeeId, hasface }: { employeeId: string; ha
         audio: false,
       });
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
-      }
       setCameraState('capturing');
     } catch {
       setCameraError('Camera access blocked. Allow camera permission and try again.');
