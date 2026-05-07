@@ -90,7 +90,7 @@ export class ShiftsController {
   }
 
   @Delete('assignments/:id')
-  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER)
   removeAssignment(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.shiftsService.removeAssignment(id, req.user.organizationId);
   }

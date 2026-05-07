@@ -3,8 +3,9 @@ import binascii
 import io
 import numpy as np
 from PIL import Image
-import cv2
+import face_recognition
 from typing import Optional
+
 
 def decode_base64_image(image_base64: str) -> np.ndarray:
     if not image_base64:
@@ -24,27 +25,19 @@ def decode_base64_image(image_base64: str) -> np.ndarray:
     except Exception as exc:
         raise ValueError("Invalid image payload") from exc
 
-    return cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
+    return np.array(image)
+
 
 def detect_and_encode_face(image: np.ndarray) -> Optional[str]:
-    face_cascade = cv2.CascadeClassifier(
-        cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-    )
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(80, 80))
-
-    if len(faces) == 0:
+    # face_recognition expects RGB (already the case from decode_base64_image)
+    encodings = face_recognition.face_encodings(image)
+    if not encodings:
         return None
+    # Use the largest/first detected face
+    encoding = encodings[0]  # 128-dimensional float64 vector
+    return base64.b64encode(encoding.tobytes()).decode("utf-8")
 
-    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
-    face_roi = cv2.resize(gray[y:y+h, x:x+w], (128, 128))
-
-    encoding = face_roi.flatten().astype(np.float32)
-    encoding = encoding / np.linalg.norm(encoding)
-
-    encoding_bytes = encoding.tobytes()
-    return base64.b64encode(encoding_bytes).decode("utf-8")
 
 def encoding_from_string(encoding_str: str) -> np.ndarray:
     encoding_bytes = base64.b64decode(encoding_str)
-    return np.frombuffer(encoding_bytes, dtype=np.float32)
+    return np.frombuffer(encoding_bytes, dtype=np.float64)

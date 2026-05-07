@@ -49,7 +49,10 @@ export class ShiftsService {
   async findAllAssignments(organizationId: string) {
     return this.prisma.shiftAssignment.findMany({
       where: { organizationId },
-      include: { shiftType: true },
+      include: {
+        shiftType: true,
+        employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },
+      },
       orderBy: { effectiveFrom: 'desc' },
     });
   }
