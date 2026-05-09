@@ -78,6 +78,7 @@ export interface PayrollBreakdownItem {
 export interface PayrollCalculationResult {
   basicSalary: number;
   grossSalary: number;
+  lopDays: number;
   pfEmployee: number;
   pfEmployer: number;
   esiEmployee: number;
@@ -107,22 +108,46 @@ export class PayrollCalculationService {
     if (!salary)
       throw new NotFoundException('No salary configured for employee');
 
-    const attendance = await this.prisma.monthlyAttendanceSummary.findUnique({
-      where: {
-        employeeId_periodMonth_periodYear: {
-          employeeId,
-          periodMonth: month,
-          periodYear: year,
+    const startDate = new Date(year, month - 1, 1);
+    const endDate = new Date(year, month, 0);
+
+    const [attendance, absentCount, halfDayCount, unpaidLeaveRequests] = await Promise.all([
+      this.prisma.monthlyAttendanceSummary.findUnique({
+        where: {
+          employeeId_periodMonth_periodYear: {
+            employeeId,
+            periodMonth: month,
+            periodYear: year,
+          },
         },
-      },
-    });
+      }),
+      this.prisma.attendanceDay.count({
+        where: { employeeId, organizationId, date: { gte: startDate, lte: endDate }, status: 'ABSENT' },
+      }),
+      this.prisma.attendanceDay.count({
+        where: { employeeId, organizationId, date: { gte: startDate, lte: endDate }, status: 'HALF_DAY' },
+      }),
+      this.prisma.leaveRequest.findMany({
+        where: {
+          employeeId,
+          organizationId,
+          status: 'APPROVED',
+          startDate: { lte: endDate },
+          endDate: { gte: startDate },
+          leaveType: { isPaid: false },
+        },
+        select: { totalDays: true },
+      }),
+    ]);
 
     const basic = salary.basicSalary;
     const gross = salary.grossSalary;
 
     const rules = salary.policy?.rules ?? [];
     const overtimeMinutes = attendance?.overtimeMinutes ?? 0;
-    const unpaidLeaveDays = attendance?.unpaidLeaveDays ?? 0;
+    // Absent days + half days (0.5 each) + approved unpaid leave days = total LOP
+    const unpaidLeaveDayCount = unpaidLeaveRequests.reduce((sum, r) => sum + r.totalDays, 0);
+    const unpaidLeaveDays = absentCount + Math.floor(halfDayCount / 2) + unpaidLeaveDayCount;
     const ruleResult = this.applyPolicyRules(
       basic,
       gross,
@@ -185,6 +210,7 @@ export class PayrollCalculationService {
       grossSalary: gross,
       pfEmployee,
       pfEmployer,
+      lopDays: unpaidLeaveDays,
       esiEmployee,
       esiEmployer,
       pt,

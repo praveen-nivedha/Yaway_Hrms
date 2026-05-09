@@ -1050,8 +1050,12 @@ export class AttendanceService {
         organizationId,
         employeeId: employee.id,
         date: new Date(dto.date),
-        requestedCheckIn: dto.requestedCheckIn ? new Date(dto.requestedCheckIn) : undefined,
-        requestedCheckOut: dto.requestedCheckOut ? new Date(dto.requestedCheckOut) : undefined,
+        requestedCheckIn: dto.requestedCheckIn
+          ? new Date(`${dto.date}T${dto.requestedCheckIn}`)
+          : undefined,
+        requestedCheckOut: dto.requestedCheckOut
+          ? new Date(`${dto.date}T${dto.requestedCheckOut}`)
+          : undefined,
         reason: dto.reason,
       },
     });
@@ -1143,6 +1147,15 @@ export class AttendanceService {
     const date = dateStr ? new Date(dateStr) : new Date();
     date.setHours(0, 0, 0, 0);
 
+    const holiday = await this.prisma.holiday.findFirst({
+      where: { organizationId, date },
+    });
+
+    // Mandatory holiday — skip entirely, everyone is paid
+    if (holiday && !holiday.isOptional) {
+      return { marked: 0, date: date.toISOString().split('T')[0], skipped: 'holiday' };
+    }
+
     const [employees, existing] = await Promise.all([
       this.prisma.employee.findMany({
         where: { organizationId, status: EmployeeStatus.ACTIVE },
@@ -1155,14 +1168,56 @@ export class AttendanceService {
     ]);
 
     const existingSet = new Set(existing.map((r) => r.employeeId));
-    const toCreate = employees.filter((emp) => !existingSet.has(emp.id));
+    const toProcess = employees.filter((emp) => !existingSet.has(emp.id));
 
-    if (toCreate.length === 0) {
+    if (toProcess.length === 0) {
       return { marked: 0, date: date.toISOString().split('T')[0] };
     }
 
+    // Optional holiday — try to consume leave balance per employee
+    if (holiday?.isOptional) {
+      const year = date.getFullYear();
+      const LEAVE_PRIORITY = ['CL', 'EL', 'PL', 'SL'];
+      let onLeave = 0;
+      let absent = 0;
+
+      for (const emp of toProcess) {
+        const balances = await this.prisma.leaveBalance.findMany({
+          where: { employeeId: emp.id, organizationId, year, remaining: { gt: 0 } },
+          include: { leaveType: { select: { code: true } } },
+        });
+
+        balances.sort((a, b) => {
+          const ai = LEAVE_PRIORITY.indexOf(a.leaveType.code);
+          const bi = LEAVE_PRIORITY.indexOf(b.leaveType.code);
+          return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+        });
+
+        if (balances.length > 0) {
+          const best = balances[0];
+          await this.prisma.leaveBalance.update({
+            where: { id: best.id },
+            data: { used: { increment: 1 }, remaining: { decrement: 1 } },
+          });
+          await this.prisma.attendanceDay.create({
+            data: { organizationId, employeeId: emp.id, date, status: AttendanceStatus.ON_LEAVE, checkInMode: emp.attendanceMode },
+          });
+          onLeave++;
+        } else {
+          // No leave balance — mark absent (LOP)
+          await this.prisma.attendanceDay.create({
+            data: { organizationId, employeeId: emp.id, date, status: AttendanceStatus.ABSENT, checkInMode: emp.attendanceMode },
+          });
+          absent++;
+        }
+      }
+
+      return { marked: absent, onLeave, date: date.toISOString().split('T')[0], note: 'optional-holiday' };
+    }
+
+    // Regular working day — mark all as absent
     await this.prisma.attendanceDay.createMany({
-      data: toCreate.map((emp) => ({
+      data: toProcess.map((emp) => ({
         organizationId,
         employeeId: emp.id,
         date,
@@ -1172,7 +1227,7 @@ export class AttendanceService {
       skipDuplicates: true,
     });
 
-    return { marked: toCreate.length, date: date.toISOString().split('T')[0] };
+    return { marked: toProcess.length, date: date.toISOString().split('T')[0] };
   }
 
   async getMonthlyRecords(
@@ -1212,6 +1267,9 @@ export class AttendanceService {
         organizationId,
         ...(employeeId ? { employeeId } : {}),
         date: { gte: startDate, lte: endDate },
+      },
+      include: {
+        employee: { select: { firstName: true, lastName: true } },
       },
       orderBy: [{ employeeId: 'asc' }, { date: 'asc' }],
     });

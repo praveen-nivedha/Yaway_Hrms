@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useSubmitCorrectionMutation, useGetCorrectionsQuery, useReviewCorrectionMutation } from './attendanceApi';
 import { useAuth } from '@/hooks/useAuth';
@@ -15,8 +16,10 @@ export default function CorrectionPage() {
 
 function EmployeeCorrectionView() {
   const [submitCorrection, { isLoading }] = useSubmitCorrectionMutation();
+  const [searchParams] = useSearchParams();
+  const prefillDate = searchParams.get('date') ?? '';
   const { register, handleSubmit, reset, formState: { errors } } = useForm({
-    defaultValues: { date: '', requestedCheckIn: '', requestedCheckOut: '', reason: '' },
+    defaultValues: { date: prefillDate, requestedCheckIn: '', requestedCheckOut: '', reason: '' },
   });
 
   const onSubmit = async (data: any) => {
@@ -37,7 +40,7 @@ function EmployeeCorrectionView() {
       <h1 className="text-xl font-semibold text-gray-900 mb-6">Request Attendance Correction</h1>
       <div className="bg-white rounded-lg border border-gray-200 p-6">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Input label="Date" type="date" {...register('date', { required: true })} />
+          <Input label="Date" type="date" error={errors.date ? 'Date is required' : undefined} {...register('date', { required: true })} />
           <Input label="Requested Check-In (optional)" type="time" {...register('requestedCheckIn')} />
           <Input label="Requested Check-Out (optional)" type="time" {...register('requestedCheckOut')} />
           <div>
