@@ -78,6 +78,9 @@ export default function PayslipPage() {
                 <div>
                   <h3 className="text-sm font-semibold text-gray-700 mb-3 pb-1 border-b">Deductions</h3>
                   <div className="space-y-2 text-sm">
+                    {(selected.lopDays ?? 0) > 0 && (
+                      <div className="flex justify-between text-red-600"><span>LOP ({selected.lopDays} day{selected.lopDays > 1 ? 's' : ''})</span><span>—</span></div>
+                    )}
                     <div className="flex justify-between"><span className="text-gray-500">PF (Employee)</span><span>₹{((selected.pfEmployee ?? 0) / 100).toLocaleString('en-IN')}</span></div>
                     <div className="flex justify-between"><span className="text-gray-500">ESI (Employee)</span><span>₹{((selected.esiEmployee ?? 0) / 100).toLocaleString('en-IN')}</span></div>
                     <div className="flex justify-between"><span className="text-gray-500">Prof. Tax</span><span>₹{((selected.pt ?? 0) / 100).toLocaleString('en-IN')}</span></div>

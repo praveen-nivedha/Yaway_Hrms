@@ -594,6 +594,7 @@ model GeneratedPayroll {
   esiEmployer    Int               @default(0)
   pt             Int               @default(0)
   tds            Int               @default(0)
+  lopDays        Int               @default(0)
   status         PayrollStatus     @default(DRAFT)
   payslipUrl     String?
   generatedAt    DateTime          @default(now())

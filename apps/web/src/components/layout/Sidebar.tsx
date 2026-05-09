@@ -43,6 +43,7 @@ const EMPLOYEE_NAV: NavItem[] = [
   { label: 'Payslip', path: '/employee/payslip', roles: ['EMPLOYEE'], icon: 'PY' },
   { label: 'Worklog', path: '/employee/worklog', roles: ['EMPLOYEE'], icon: 'WL' },
   { label: 'Announcements', path: '/employee/announcements', roles: ['EMPLOYEE'], icon: 'AN' },
+  { label: 'Att. Calendar', path: '/employee/attendance-calendar', roles: ['EMPLOYEE'], icon: 'CA' },
   { label: 'Corrections', path: '/employee/attendance-correction', roles: ['EMPLOYEE'], icon: 'CR' },
   { label: 'Salary Advance', path: '/employee/salary-advance', roles: ['EMPLOYEE'], icon: 'SA' },
   { label: 'Notifications', path: '/employee/notifications', roles: ['EMPLOYEE'], icon: 'NF' },

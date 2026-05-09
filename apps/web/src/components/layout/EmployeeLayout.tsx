@@ -11,6 +11,7 @@ const WorklogPage = lazy(() => import('@/features/worklog/WorklogPage'));
 const AnnouncementsPage = lazy(() => import('@/features/announcements/AnnouncementsPage'));
 const EmployeeDetailPage = lazy(() => import('@/features/employees/EmployeeDetailPage'));
 const CorrectionPage = lazy(() => import('@/features/attendance/CorrectionPage'));
+const EmployeeAttendanceCalendar = lazy(() => import('@/features/attendance/EmployeeAttendanceCalendar'));
 const SalaryAdvancePage = lazy(() => import('@/features/payroll/SalaryAdvancePage'));
 const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage'));
 
@@ -30,6 +31,7 @@ export default function EmployeeLayout() {
               <Route path="announcements" element={<AnnouncementsPage />} />
               <Route path="profile" element={<EmployeeDetailPage />} />
               <Route path="attendance-correction" element={<CorrectionPage />} />
+              <Route path="attendance-calendar" element={<EmployeeAttendanceCalendar />} />
               <Route path="salary-advance" element={<SalaryAdvancePage />} />
               <Route path="notifications" element={<NotificationsPage />} />
               <Route path="*" element={<Navigate to="attendance" replace />} />
