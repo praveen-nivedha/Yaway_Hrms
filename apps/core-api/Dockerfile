@@ -13,15 +13,16 @@ RUN pnpm install --frozen-lockfile
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/apps/core-api/node_modules ./apps/core-api/node_modules
 COPY package.json pnpm-workspace.yaml ./
 COPY apps/core-api ./apps/core-api
-RUN pnpm --filter @yaway/core-api run build
+RUN cd apps/core-api && npx prisma generate && pnpm build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
-RUN npm install -g pnpm
 COPY --from=builder /app/apps/core-api/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/core-api/node_modules ./apps/core-api/node_modules
 COPY --from=builder /app/apps/core-api/prisma ./prisma
 EXPOSE 3000
 CMD ["node", "dist/main"]
