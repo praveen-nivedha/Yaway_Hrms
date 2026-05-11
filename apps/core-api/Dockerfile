@@ -3,20 +3,25 @@ RUN npm install -g pnpm
 
 FROM base AS deps
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/core-api/package.json ./apps/core-api/
+COPY apps/document-service/package.json ./apps/document-service/
+COPY apps/notification-service/package.json ./apps/notification-service/
+COPY apps/web/package.json ./apps/web/
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
-COPY . .
-RUN pnpm build
+COPY package.json pnpm-workspace.yaml ./
+COPY apps/core-api ./apps/core-api
+RUN pnpm --filter @yaway/core-api run build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
 RUN npm install -g pnpm
-COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/apps/core-api/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/apps/core-api/prisma ./prisma
 EXPOSE 3000
 CMD ["node", "dist/main"]
