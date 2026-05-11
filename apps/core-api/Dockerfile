@@ -20,9 +20,9 @@ RUN cd apps/core-api && npx prisma generate && pnpm build
 
 FROM node:20-alpine AS runner
 WORKDIR /app
-COPY --from=builder /app/apps/core-api/dist ./dist
+COPY --from=builder /app/apps/core-api/dist ./apps/core-api/dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/core-api/node_modules ./apps/core-api/node_modules
 COPY --from=builder /app/apps/core-api/prisma ./prisma
 EXPOSE 3000
-CMD ["node", "dist/src/main"]
+CMD ["node", "apps/core-api/dist/main"]
