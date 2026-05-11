@@ -24,5 +24,6 @@ COPY --from=builder /app/apps/core-api/dist ./apps/core-api/dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/core-api/node_modules ./apps/core-api/node_modules
 COPY --from=builder /app/apps/core-api/prisma ./prisma
+COPY --from=builder /app/apps/core-api/prisma.config.ts ./
 EXPOSE 3000
 CMD ["node", "apps/core-api/dist/main"]
