@@ -114,8 +114,8 @@ services:
 
   web:
     build:
-      context: apps/web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/web/Dockerfile
     <<: [*restart, *logging]
     depends_on:
       - core-api
