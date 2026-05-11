@@ -14,5 +14,5 @@ FROM node:20-alpine AS runner
 WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/notification-service/node_modules ./apps/notification-service/node_modules
-COPY --from=builder /app/apps/notification-service/dist ./dist
-CMD ["node", "dist/main.js"]
+COPY --from=builder /app/apps/notification-service/dist ./apps/notification-service/dist
+CMD ["node", "apps/notification-service/dist/main.js"]

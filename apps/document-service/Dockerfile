@@ -17,5 +17,5 @@ ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/document-service/node_modules ./apps/document-service/node_modules
-COPY --from=builder /app/apps/document-service/dist ./dist
-CMD ["node", "dist/main.js"]
+COPY --from=builder /app/apps/document-service/dist ./apps/document-service/dist
+CMD ["node", "apps/document-service/dist/main.js"]
