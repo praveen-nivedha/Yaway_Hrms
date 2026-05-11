@@ -1,9 +1,10 @@
 FROM node:20-alpine AS builder
 RUN npm install -g pnpm
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json ./apps/web/package.json
 RUN pnpm install --frozen-lockfile
-COPY . .
+COPY apps/web ./apps/web
 RUN pnpm --filter web build
 
 FROM nginx:alpine AS runner
