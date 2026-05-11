@@ -68,8 +68,8 @@ services:
 
   notification-service:
     build:
-      context: apps/notification-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/notification-service/Dockerfile
     <<: [*restart, *logging]
     environment:
       NODE_ENV: production
@@ -93,8 +93,8 @@ services:
 
   document-service:
     build:
-      context: apps/document-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: apps/document-service/Dockerfile
     <<: [*restart, *logging]
     environment:
       NODE_ENV: production
