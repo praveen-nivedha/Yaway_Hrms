@@ -62,11 +62,12 @@ export default function FaceScanPage() {
   const isCheckedIn = todayStatus?.checkIn && !todayStatus?.checkOut;
   const isCheckedOut = !!todayStatus?.checkOut;
 
-  const statusColor: Record<string, 'green' | 'red' | 'yellow' | 'blue'> = {
+  const statusColor: Record<string, 'green' | 'red' | 'yellow' | 'blue' | 'orange'> = {
     PRESENT: 'green',
     ABSENT: 'red',
     HALF_DAY: 'yellow',
     ON_LEAVE: 'blue',
+    INCOMPLETE: 'orange',
   };
 
   const columns = [

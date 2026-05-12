@@ -1274,4 +1274,46 @@ export class AttendanceService {
       orderBy: [{ employeeId: 'asc' }, { date: 'asc' }],
     });
   }
+
+  async autoCheckout(organizationId: string) {
+    const now = new Date();
+    const today = new Date(now);
+    today.setHours(0, 0, 0, 0);
+
+    const cutoff = new Date(today);
+    cutoff.setHours(23, 59, 59, 0);
+
+    const openRecords = await this.prisma.attendanceDay.findMany({
+      where: {
+        organizationId,
+        date: today,
+        checkIn: { not: null },
+        checkOut: null,
+      },
+      include: {
+        employee: {
+          select: { id: true, firstName: true, lastName: true, employeeCode: true },
+          include: { user: { select: { id: true } } } as any,
+        },
+      },
+    });
+
+    if (openRecords.length === 0) return { updated: 0 };
+
+    for (const record of openRecords) {
+      const checkIn = record.checkIn!;
+      const workedMinutes = Math.floor((cutoff.getTime() - checkIn.getTime()) / 60000);
+
+      await this.prisma.attendanceDay.update({
+        where: { id: record.id },
+        data: {
+          checkOut: cutoff,
+          workedMinutes,
+          status: AttendanceStatus.INCOMPLETE,
+        },
+      });
+    }
+
+    return { updated: openRecords.length, date: today.toISOString().split('T')[0] };
+  }
 }
