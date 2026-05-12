@@ -18,4 +18,5 @@ WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/document-service/node_modules ./apps/document-service/node_modules
 COPY --from=builder /app/apps/document-service/dist ./apps/document-service/dist
+COPY --from=builder /app/apps/document-service/src/templates ./apps/document-service/dist/templates
 CMD ["node", "apps/document-service/dist/main.js"]
