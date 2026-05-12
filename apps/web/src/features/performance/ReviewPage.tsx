@@ -9,6 +9,11 @@ import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import Spinner from '@/components/ui/Spinner';
 
+const RATING_LABELS: Record<number, string> = { 1: 'Poor', 2: 'Below Average', 3: 'Average', 4: 'Good', 5: 'Excellent' };
+const GOAL_STATUS_COLOR: Record<string, string> = {
+  COMPLETED: 'text-green-600', IN_PROGRESS: 'text-blue-600', PENDING: 'text-yellow-600', MISSED: 'text-red-600',
+};
+
 export default function ReviewPage() {
   const { cycleId } = useParams<{ cycleId: string }>();
   const { user } = useAuth();
@@ -17,6 +22,7 @@ export default function ReviewPage() {
   const [acknowledgeReview] = useAcknowledgeReviewMutation();
 
   const [reviewModal, setReviewModal] = useState<{ open: boolean; review: any }>({ open: false, review: null });
+  const [viewModal, setViewModal] = useState<{ open: boolean; review: any }>({ open: false, review: null });
   const [rating, setRating] = useState(3);
   const [managerComments, setManagerComments] = useState('');
   const [goals, setGoals] = useState<Array<{ goalName: string; status: string; weight: number }>>([]);
@@ -25,8 +31,6 @@ export default function ReviewPage() {
   const updateGoal = (i: number, field: string, value: string | number) =>
     setGoals((g) => g.map((goal, idx) => idx === i ? { ...goal, [field]: value } : goal));
   const removeGoal = (i: number) => setGoals((g) => g.filter((_, idx) => idx !== i));
-
-  const RATING_LABELS: Record<number, string> = { 1: 'Poor', 2: 'Below Average', 3: 'Average', 4: 'Good', 5: 'Excellent' };
 
   const handleSubmit = async () => {
     try {
@@ -67,6 +71,11 @@ export default function ReviewPage() {
               Review
             </Button>
           )}
+          {r.status !== 'DRAFT' && (
+            <Button size="sm" variant="secondary" onClick={() => setViewModal({ open: true, review: r })}>
+              View
+            </Button>
+          )}
           {!isManager && r.status === 'SUBMITTED' && (
             <Button size="sm" variant="secondary" onClick={() => handleAcknowledge(r.id)}>Acknowledge</Button>
           )}
@@ -81,6 +90,75 @@ export default function ReviewPage() {
     <div>
       <h1 className="text-xl font-semibold text-gray-900 mb-6">Reviews</h1>
       <Table columns={columns} data={reviews ?? []} />
+
+      {/* View feedback modal */}
+      <Modal
+        open={viewModal.open}
+        onClose={() => setViewModal({ open: false, review: null })}
+        title={`Review — ${viewModal.review?.employee ? `${viewModal.review.employee.firstName} ${viewModal.review.employee.lastName}` : ''}`}
+        footer={<Button variant="secondary" onClick={() => setViewModal({ open: false, review: null })}>Close</Button>}
+      >
+        {viewModal.review && (
+          <div className="space-y-5">
+            <div className="flex items-center gap-3 flex-wrap">
+              <Badge label={viewModal.review.reviewType ?? 'MANAGER'} variant="blue" />
+              <Badge label={viewModal.review.status} variant={statusColor[viewModal.review.status] ?? 'gray'} />
+              {viewModal.review.reviewer && (
+                <span className="text-sm text-gray-500">
+                  Reviewer: <span className="font-medium text-gray-700">{viewModal.review.reviewer.firstName} {viewModal.review.reviewer.lastName}</span>
+                </span>
+              )}
+            </div>
+
+            {viewModal.review.overallRating ? (
+              <div className="bg-gray-50 rounded-lg p-4">
+                <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">Overall Rating</p>
+                <p className="text-2xl font-bold text-[#1E3A5F]">
+                  {viewModal.review.overallRating}/5
+                  <span className="text-base font-normal text-gray-500 ml-2">
+                    — {RATING_LABELS[viewModal.review.overallRating]}
+                  </span>
+                </p>
+                <div className="flex gap-1 mt-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <div key={n} className={`h-2 flex-1 rounded-full ${n <= viewModal.review.overallRating ? 'bg-[#1E3A5F]' : 'bg-gray-200'}`} />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-400 italic">No rating submitted yet.</p>
+            )}
+
+            {viewModal.review.goals?.length > 0 && (
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-2">Goals / KPIs</p>
+                <div className="space-y-2">
+                  {viewModal.review.goals.map((g: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between bg-gray-50 rounded px-3 py-2">
+                      <span className="text-sm text-gray-800">{g.goalName}</span>
+                      <div className="flex items-center gap-3 text-xs">
+                        <span className="text-gray-400">Weight: {g.weight}%</span>
+                        <span className={`font-medium ${GOAL_STATUS_COLOR[g.status] ?? 'text-gray-500'}`}>{g.status}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {viewModal.review.managerComments ? (
+              <div>
+                <p className="text-sm font-medium text-gray-700 mb-1">Feedback / Comments</p>
+                <p className="text-sm text-gray-700 bg-gray-50 rounded-lg p-4 whitespace-pre-wrap leading-relaxed">
+                  {viewModal.review.managerComments}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-400 italic">No comments provided.</p>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <Modal open={reviewModal.open} onClose={() => { setReviewModal({ open: false, review: null }); setGoals([]); }}
         title={`Review: ${reviewModal.review?.employee ? `${reviewModal.review.employee.firstName} ${reviewModal.review.employee.lastName}` : ''}`}
