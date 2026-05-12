@@ -270,6 +270,7 @@ export class PayrollService {
         employee: {
           select: { firstName: true, lastName: true, employeeCode: true },
         },
+        policy: { select: { name: true } },
       },
       orderBy: { effectiveFrom: 'desc' },
     });

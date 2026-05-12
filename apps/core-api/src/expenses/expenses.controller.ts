@@ -39,17 +39,19 @@ export class ExpensesController {
   @Get()
   findAll(
     @Query('month') month: string | undefined,
+    @Query('status') status: string | undefined,
     @Req() req: AuthenticatedRequest,
   ) {
     const isHr = (
       [Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER] as Role[]
     ).includes(req.user.role as Role);
     return isHr
-      ? this.expensesService.findAll(req.user.organizationId, month)
+      ? this.expensesService.findAll(req.user.organizationId, month, status)
       : this.expensesService.findOwnExpenses(
           req.user.id,
           req.user.organizationId,
           month,
+          status,
         );
   }
 

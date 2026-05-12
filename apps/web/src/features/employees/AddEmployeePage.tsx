@@ -31,22 +31,22 @@ const { useGetNetworksForWizardQuery, useGetLocationsForWizardQuery } =
   attendanceSetupApi;
 
 const schema = z.object({
-  firstName: z.string().min(1, 'First name required'),
-  lastName: z.string().min(1, 'Last name required'),
+  firstName: z.string().min(1, 'First name required').regex(/^[a-zA-Z\s'\-.]+$/, 'First name must contain only letters'),
+  lastName: z.string().min(1, 'Last name required').regex(/^[a-zA-Z\s'\-.]+$/, 'Last name must contain only letters'),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
-  phone: z.string().optional(),
+  phone: z.string().regex(/^[6-9]\d{9}$/, 'Must be a valid 10-digit Indian mobile number (starts with 6–9)').optional().or(z.literal('')),
   employeeCode: z.string().min(1, 'Employee code required'),
   departmentId: z.string().min(1, 'Department required'),
   joiningDate: z.string().min(1, 'Joining date required'),
   employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT']),
   attendanceMode: z.enum(['IP_WHITELIST', 'GEO_FENCE', 'KIOSK']),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  panNumber: z.string().optional(),
-  aadharNumber: z.string().optional(),
-  pfNumber: z.string().optional(),
-  esiNumber: z.string().optional(),
-  bankAccountNo: z.string().optional(),
-  bankIfsc: z.string().optional(),
+  panNumber: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'PAN must be in format ABCDE1234F (5 letters, 4 digits, 1 letter — uppercase)').optional().or(z.literal('')),
+  aadharNumber: z.string().regex(/^\d{12}$/, 'Aadhaar must be exactly 12 digits').optional().or(z.literal('')),
+  pfNumber: z.string().regex(/^[A-Z0-9/]{6,25}$/, 'PF number must be 6–25 alphanumeric characters (letters, digits, forward slashes)').optional().or(z.literal('')),
+  esiNumber: z.string().regex(/^\d{17}$/, 'ESI number must be exactly 17 digits').optional().or(z.literal('')),
+  bankAccountNo: z.string().regex(/^\d{9,18}$/, 'Bank account number must be 9–18 digits').optional().or(z.literal('')),
+  bankIfsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC must be in format SBIN0001234 (4 letters, 0, 6 alphanumeric)').optional().or(z.literal('')),
   bankName: z.string().optional(),
 });
 
@@ -279,13 +279,13 @@ export default function AddEmployeePage() {
       <div className="border-t border-gray-100 pt-5">
         <h3 className="text-sm font-medium text-gray-700">Compliance & Banking</h3>
         <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Input label="PAN Number" {...register('panNumber')} />
-          <Input label="Aadhaar Number" {...register('aadharNumber')} />
-          <Input label="PF Number" {...register('pfNumber')} />
-          <Input label="ESI Number" {...register('esiNumber')} />
+          <Input label="PAN Number" placeholder="ABCDE1234F" {...register('panNumber')} error={errors.panNumber?.message} />
+          <Input label="Aadhaar Number" placeholder="12 digits" {...register('aadharNumber')} error={errors.aadharNumber?.message} />
+          <Input label="PF Number" placeholder="e.g. MH/BAN/12345" {...register('pfNumber')} error={errors.pfNumber?.message} />
+          <Input label="ESI Number" placeholder="17 digits" {...register('esiNumber')} error={errors.esiNumber?.message} />
           <Input label="Bank Name" {...register('bankName')} />
-          <Input label="Account Number" {...register('bankAccountNo')} />
-          <Input label="IFSC Code" {...register('bankIfsc')} />
+          <Input label="Account Number" placeholder="9–18 digits" {...register('bankAccountNo')} error={errors.bankAccountNo?.message} />
+          <Input label="IFSC Code" placeholder="SBIN0001234" {...register('bankIfsc')} error={errors.bankIfsc?.message} />
         </div>
       </div>
     </div>

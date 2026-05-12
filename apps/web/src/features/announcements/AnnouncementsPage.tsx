@@ -18,6 +18,7 @@ import Spinner from '@/components/ui/Spinner';
 export default function AnnouncementsPage() {
   const { isAdmin, isHrAdmin } = useAuth();
   const [createModal, setCreateModal] = useState(false);
+  const [viewAnn, setViewAnn] = useState<any>(null);
   const { data: announcements, isLoading } = useGetAnnouncementsQuery();
   const [createAnnouncement, { isLoading: creating }] = useCreateAnnouncementMutation();
   const [expireAnnouncement] = useExpireAnnouncementMutation();
@@ -73,25 +74,28 @@ export default function AnnouncementsPage() {
       <div className="space-y-4">
         {(announcements ?? []).map((ann: any) => (
           <div key={ann.id} className="bg-white rounded-lg border border-gray-200 p-5">
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <h2 className="font-semibold text-gray-900">{ann.title}</h2>
                   <Badge label={ann.priority ?? 'MEDIUM'} variant={priorityColor[ann.priority ?? 'MEDIUM']} />
-                  {isAdmin && <span className="text-xs text-gray-400 ml-auto">{ann.readCount ?? 0} read</span>}
+                  {isAdmin && <span className="text-xs text-gray-400">{ann.readCount ?? 0} read</span>}
                 </div>
-                <p className="text-sm text-gray-600">{ann.body}</p>
+                <p className="text-sm text-gray-600 line-clamp-2">{ann.body}</p>
                 {ann.expiresAt && (
                   <p className="text-xs text-gray-400 mt-2">
                     Expires: {new Date(ann.expiresAt).toLocaleDateString('en-IN')}
                   </p>
                 )}
               </div>
-              {isHrAdmin && (
-                <Button size="sm" variant="ghost" onClick={() => handleExpire(ann.id)} className="text-red-500 hover:text-red-700 ml-4">
-                  Remove
-                </Button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                <Button size="sm" variant="secondary" onClick={() => setViewAnn(ann)}>View</Button>
+                {isHrAdmin && (
+                  <Button size="sm" variant="ghost" onClick={() => handleExpire(ann.id)} className="text-red-500 hover:text-red-700">
+                    Remove
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         ))}
@@ -99,6 +103,30 @@ export default function AnnouncementsPage() {
           <p className="text-gray-400 text-sm text-center py-8">No active announcements</p>
         )}
       </div>
+
+      {/* View Announcement Modal */}
+      <Modal
+        open={!!viewAnn}
+        onClose={() => setViewAnn(null)}
+        title="Announcement"
+        footer={<Button variant="secondary" onClick={() => setViewAnn(null)}>Close</Button>}
+      >
+        {viewAnn && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-semibold text-gray-900">{viewAnn.title}</h2>
+              <Badge label={viewAnn.priority ?? 'MEDIUM'} variant={priorityColor[viewAnn.priority ?? 'MEDIUM']} />
+            </div>
+            <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{viewAnn.body}</p>
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs text-gray-400">
+              {viewAnn.expiresAt
+                ? <span>Expires: {new Date(viewAnn.expiresAt).toLocaleDateString('en-IN')}</span>
+                : <span>No expiry</span>}
+              {isAdmin && <span>{viewAnn.readCount ?? 0} employee(s) have read this</span>}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal open={createModal} onClose={() => setCreateModal(false)} title="Create Announcement"
         footer={<>

@@ -9,6 +9,7 @@ import {
   useGetMyAttendanceQuery,
   useGetTodayStatusQuery,
 } from './attendanceApi';
+import { useGetEmployeeShiftQuery } from '@/features/shifts/shiftsApi';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/Spinner';
@@ -51,6 +52,11 @@ export default function FaceScanPage() {
   });
   const { data: todayStatus, isLoading: loadingStatus, refetch } = useGetTodayStatusQuery();
   const { data: attendance, isLoading: loadingHistory } = useGetMyAttendanceQuery({ month });
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const { data: shiftAssignment } = useGetEmployeeShiftQuery(
+    { employeeId, date: today },
+    { skip: !employeeId },
+  );
 
   const attendanceMode = employee?.attendanceMode ?? 'IP_WHITELIST';
   const isCheckedIn = todayStatus?.checkIn && !todayStatus?.checkOut;
@@ -159,6 +165,18 @@ export default function FaceScanPage() {
         <h1 className="text-xl font-semibold text-gray-900">Attendance</h1>
         <p className="mt-1 text-sm text-gray-500">{user?.email}</p>
       </div>
+
+      {shiftAssignment?.shiftType && (
+        <div className="rounded-lg border border-gray-200 bg-white p-4 flex items-center justify-between">
+          <div>
+            <div className="text-xs text-gray-500 uppercase tracking-wide">Today's Shift</div>
+            <div className="mt-0.5 text-sm font-semibold text-gray-900">{shiftAssignment.shiftType.name}</div>
+          </div>
+          <div className="text-sm text-gray-600">
+            {shiftAssignment.shiftType.startTime} – {shiftAssignment.shiftType.endTime}
+          </div>
+        </div>
+      )}
 
       <div className="rounded-lg border border-gray-200 bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
