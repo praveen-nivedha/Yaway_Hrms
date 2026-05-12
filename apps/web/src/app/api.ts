@@ -27,9 +27,9 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
         api,
         extraOptions,
       );
-      if (refreshResult.data) {
-        const { accessToken, refreshToken: newRefresh } = (refreshResult.data as any).data;
-        api.dispatch(setTokens({ accessToken, refreshToken: newRefresh }));
+      const refreshData = (refreshResult.data as any)?.data;
+      if (refreshData?.accessToken && refreshData?.refreshToken) {
+        api.dispatch(setTokens({ accessToken: refreshData.accessToken, refreshToken: refreshData.refreshToken }));
         result = await baseQuery(args, api, extraOptions);
       } else {
         api.dispatch(logout());

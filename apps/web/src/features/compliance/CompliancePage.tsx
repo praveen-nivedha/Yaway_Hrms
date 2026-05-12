@@ -38,12 +38,12 @@ export default function CompliancePage() {
 
   const columns = [
     { key: 'type', header: 'Report Type' },
-    { key: 'period', header: 'Period', render: (r: any) => r.period ?? `${r.month ?? ''} ${r.year ?? ''}` },
+    { key: 'period', header: 'Period', render: (r: any) => r.periodMonth && r.periodYear ? `${r.periodMonth}/${r.periodYear}` : (r.periodYear ?? '-') },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status ?? 'PENDING'} variant={statusColor[r.status ?? 'PENDING']} /> },
     { key: 'createdAt', header: 'Requested', render: (r: any) => r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : '-' },
     {
-      key: 'actions', header: '', render: (r: any) => r.status === 'GENERATED' && r.downloadUrl ? (
-        <a href={r.downloadUrl} target="_blank" rel="noopener noreferrer"
+      key: 'actions', header: '', render: (r: any) => r.status === 'GENERATED' && r.fileUrl ? (
+        <a href={r.fileUrl} target="_blank" rel="noopener noreferrer"
           className="text-[#1E3A5F] text-xs hover:underline">Download</a>
       ) : null,
     },
@@ -67,9 +67,7 @@ export default function CompliancePage() {
           <Select label="Report Type" {...register('type')}>
             <option value="PF">PF Challan</option>
             <option value="ESI">ESI Challan</option>
-            <option value="PT">Professional Tax</option>
             <option value="SALARY_REGISTER">Salary Register</option>
-            <option value="FORM16">Form 16</option>
           </Select>
           <Input label="Month (1-12, optional)" type="number" {...register('periodMonth', { valueAsNumber: true })} />
           <Input label="Year" type="number" {...register('periodYear', { valueAsNumber: true })} />

@@ -17,8 +17,14 @@ export default function PayrollGeneratePage() {
 
   const handleGenerate = async () => {
     try {
-      await generateAll({ month: monthStr }).unwrap();
-      toast.success('Payroll generated for all employees');
+      const result = await generateAll({ month: monthStr }).unwrap();
+      if (result.generated === 0 && result.total > 0) {
+        toast.error(`Payroll generation failed for all ${result.total} employees. Make sure salaries are configured.`);
+      } else if (result.errors?.length > 0) {
+        toast.warning(`Generated ${result.generated}/${result.total}. ${result.errors.length} employee(s) failed — check salary configuration.`);
+      } else {
+        toast.success(`Payroll generated for ${result.generated} employee(s)`);
+      }
     } catch {
       toast.error('Failed to generate payroll');
     }

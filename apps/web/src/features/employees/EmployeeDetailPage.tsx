@@ -324,7 +324,7 @@ export default function EmployeeDetailPage() {
   const [statusDraft, setStatusDraft] = useState<(typeof STATUS_OPTIONS)[number]>('ACTIVE');
   const [editOpen, setEditOpen] = useState(false);
 
-  const { register, handleSubmit, reset, watch } = useForm();
+  const { register, handleSubmit, reset, watch, formState: { errors: editErrors } } = useForm();
 
   const allowedRoleOptions = role === 'SUPER_ADMIN'
     ? ROLE_OPTIONS
@@ -598,12 +598,12 @@ export default function EmployeeDetailPage() {
       >
         <form className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
-            <Input label="First Name" {...register('firstName')} />
-            <Input label="Last Name" {...register('lastName')} />
+            <Input label="First Name" {...register('firstName', { pattern: { value: /^[a-zA-Z\s'\-.]+$/, message: 'First name must contain only letters' } })} error={editErrors.firstName?.message as string | undefined} />
+            <Input label="Last Name" {...register('lastName', { pattern: { value: /^[a-zA-Z\s'\-.]+$/, message: 'Last name must contain only letters' } })} error={editErrors.lastName?.message as string | undefined} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input label="Email" type="email" {...register('email')} />
-            <Input label="Phone" {...register('phone')} />
+            <Input label="Phone" {...register('phone', { pattern: { value: /^[6-9]\d{9}$/, message: 'Must be a valid 10-digit Indian mobile number (starts with 6–9)' } })} error={editErrors.phone?.message as string | undefined} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -653,13 +653,13 @@ export default function EmployeeDetailPage() {
           <div className="border-t border-gray-100 pt-3">
             <p className="text-xs font-medium text-gray-500 mb-3">Compliance & Banking</p>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="PAN Number" {...register('panNumber')} />
-              <Input label="Aadhaar Number" {...register('aadharNumber')} />
-              <Input label="PF Number" {...register('pfNumber')} />
-              <Input label="ESI Number" {...register('esiNumber')} />
+              <Input label="PAN Number" placeholder="ABCDE1234F" {...register('panNumber', { pattern: { value: /^[A-Z]{5}[0-9]{4}[A-Z]$/, message: 'PAN must be in format ABCDE1234F' } })} error={editErrors.panNumber?.message as string | undefined} />
+              <Input label="Aadhaar Number" placeholder="12 digits" {...register('aadharNumber', { pattern: { value: /^\d{12}$/, message: 'Aadhaar must be exactly 12 digits' } })} error={editErrors.aadharNumber?.message as string | undefined} />
+              <Input label="PF Number" placeholder="e.g. MH/BAN/12345" {...register('pfNumber', { pattern: { value: /^[A-Z0-9/]{6,25}$/, message: 'PF number must be 6–25 alphanumeric characters' } })} error={editErrors.pfNumber?.message as string | undefined} />
+              <Input label="ESI Number" placeholder="17 digits" {...register('esiNumber', { pattern: { value: /^\d{17}$/, message: 'ESI number must be exactly 17 digits' } })} error={editErrors.esiNumber?.message as string | undefined} />
               <Input label="Bank Name" {...register('bankName')} />
-              <Input label="Account No" {...register('bankAccountNo')} />
-              <Input label="IFSC Code" {...register('bankIfsc')} />
+              <Input label="Account No" placeholder="9–18 digits" {...register('bankAccountNo', { pattern: { value: /^\d{9,18}$/, message: 'Bank account number must be 9–18 digits' } })} error={editErrors.bankAccountNo?.message as string | undefined} />
+              <Input label="IFSC Code" placeholder="SBIN0001234" {...register('bankIfsc', { pattern: { value: /^[A-Z]{4}0[A-Z0-9]{6}$/, message: 'IFSC must be in format SBIN0001234' } })} error={editErrors.bankIfsc?.message as string | undefined} />
             </div>
           </div>
         </form>

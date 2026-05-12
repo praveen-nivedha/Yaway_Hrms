@@ -136,7 +136,20 @@ export class AnnouncementsService {
 
   async findAllWithReadCounts(organizationId: string, userId: string, isAdmin: boolean) {
     const announcements = await this.findAll(organizationId, userId, isAdmin);
-    if (!isAdmin) return announcements;
+
+    if (!isAdmin) {
+      const employee = await this.prisma.employee.findFirst({
+        where: { organizationId, user: { id: userId } },
+        select: { id: true },
+      });
+      if (!employee) return announcements;
+      const reads = await this.prisma.announcementRead.findMany({
+        where: { announcementId: { in: (announcements as any[]).map((a: any) => a.id) }, employeeId: employee.id },
+        select: { announcementId: true },
+      });
+      const readSet = new Set(reads.map((r) => r.announcementId));
+      return (announcements as any[]).map((a: any) => ({ ...a, isRead: readSet.has(a.id) }));
+    }
 
     const withCounts = await Promise.all(
       (announcements as any[]).map(async (a) => {

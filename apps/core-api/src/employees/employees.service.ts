@@ -132,6 +132,18 @@ export class EmployeesService {
     const employee = await this.findOne(id, organizationId);
     this.assertKioskAssignmentAllowed(dto.attendanceMode, employee.faceEncoding);
 
+    await this.assertNoDuplicateIdentifiers(
+      organizationId,
+      {
+        aadharNumber: dto.aadharNumber,
+        panNumber: dto.panNumber,
+        pfNumber: dto.pfNumber,
+        esiNumber: dto.esiNumber,
+        bankAccountNo: dto.bankAccountNo,
+      },
+      id,
+    );
+
     const { joiningDate, probationEndDate, ...rest } = dto;
     return this.prisma.employee.update({
       where: { id },
@@ -262,6 +274,35 @@ export class EmployeesService {
     throw new ForbiddenException('You are not allowed to assign roles');
   }
 
+  private async assertNoDuplicateIdentifiers(
+    organizationId: string,
+    fields: { aadharNumber?: string; panNumber?: string; pfNumber?: string; esiNumber?: string; bankAccountNo?: string },
+    excludeEmployeeId?: string,
+  ) {
+    const checks: Array<{ label: string; field: string; value: string }> = [];
+    if (fields.aadharNumber) checks.push({ label: 'Aadhaar number', field: 'aadharNumber', value: fields.aadharNumber });
+    if (fields.panNumber) checks.push({ label: 'PAN number', field: 'panNumber', value: fields.panNumber });
+    if (fields.pfNumber) checks.push({ label: 'PF number', field: 'pfNumber', value: fields.pfNumber });
+    if (fields.esiNumber) checks.push({ label: 'ESI number', field: 'esiNumber', value: fields.esiNumber });
+    if (fields.bankAccountNo) checks.push({ label: 'Bank account number', field: 'bankAccountNo', value: fields.bankAccountNo });
+
+    for (const check of checks) {
+      const conflict = await this.prisma.employee.findFirst({
+        where: {
+          organizationId,
+          [check.field]: check.value,
+          ...(excludeEmployeeId ? { id: { not: excludeEmployeeId } } : {}),
+        },
+        select: { employeeCode: true, firstName: true, lastName: true },
+      });
+      if (conflict) {
+        throw new ConflictException(
+          `${check.label} '${check.value}' is already assigned to ${conflict.firstName} ${conflict.lastName} (${conflict.employeeCode})`,
+        );
+      }
+    }
+  }
+
   private async createEmployeeRecord(
     organizationId: string,
     dto: CreateEmployeeDto,
@@ -281,6 +322,14 @@ export class EmployeesService {
         `Employee code '${dto.employeeCode}' already exists`,
       );
     }
+
+    await this.assertNoDuplicateIdentifiers(organizationId, {
+      aadharNumber: dto.aadharNumber,
+      panNumber: dto.panNumber,
+      pfNumber: dto.pfNumber,
+      esiNumber: dto.esiNumber,
+      bankAccountNo: dto.bankAccountNo,
+    });
 
     const passwordHash = await bcrypt.hash(password, 10);
 

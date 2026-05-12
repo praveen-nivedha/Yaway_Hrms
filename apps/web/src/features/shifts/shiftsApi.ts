@@ -32,6 +32,10 @@ export const shiftsApi = api.injectEndpoints({
       query: (id) => ({ url: `/shifts/assignments/${id}`, method: 'DELETE' }),
       invalidatesTags: ['Shift'],
     }),
+    getEmployeeShift: builder.query<any, { employeeId: string; date: string }>({
+      query: ({ employeeId, date }) => `/shifts/employee/${employeeId}?date=${date}`,
+      transformResponse: (res: any) => res.data ?? res,
+    }),
   }),
 });
 
@@ -43,4 +47,5 @@ export const {
   useGetAssignmentsQuery,
   useCreateAssignmentMutation,
   useDeleteAssignmentMutation,
+  useGetEmployeeShiftQuery,
 } = shiftsApi;

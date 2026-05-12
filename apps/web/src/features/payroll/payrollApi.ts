@@ -32,8 +32,9 @@ export const payrollApi = api.injectEndpoints({
       query: ({ employeeId, month }) => ({ url: '/payroll/generate', method: 'POST', params: { employeeId, month } }),
       invalidatesTags: ['Payroll'],
     }),
-    generateAllPayroll: builder.mutation<any, { month: string }>({
+    generateAllPayroll: builder.mutation<{ generated: number; total: number; errors: { employeeId: string; error: string }[] }, { month: string }>({
       query: ({ month }) => ({ url: '/payroll/generate/all', method: 'POST', params: { month } }),
+      transformResponse: (res: any) => res.data,
       invalidatesTags: ['Payroll'],
     }),
     getPayrolls: builder.query<any[], { month?: string }>({

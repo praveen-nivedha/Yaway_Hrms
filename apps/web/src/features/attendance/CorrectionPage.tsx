@@ -10,8 +10,8 @@ import Badge from '@/components/ui/Badge';
 import Spinner from '@/components/ui/Spinner';
 
 export default function CorrectionPage() {
-  const { isAdmin } = useAuth();
-  return isAdmin ? <AdminCorrectionView /> : <EmployeeCorrectionView />;
+  const { canReviewCorrections } = useAuth();
+  return canReviewCorrections ? <AdminCorrectionView /> : <EmployeeCorrectionView />;
 }
 
 function EmployeeCorrectionView() {

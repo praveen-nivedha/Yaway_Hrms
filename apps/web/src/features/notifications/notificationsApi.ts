@@ -23,7 +23,13 @@ export const notificationsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getInbox: builder.query<{ notifications: InAppNotification[]; unreadCount: number }, void>({
       query: () => '/notifications/inbox',
-      transformResponse: (res: any) => res.data,
+      transformResponse: (res: any) => ({
+        ...res.data,
+        notifications: (res.data.notifications ?? []).map((n: any) => ({
+          ...n,
+          isRead: n.readAt !== null && n.readAt !== undefined,
+        })),
+      }),
       providesTags: ['Notifications'],
     }),
     markNotificationRead: builder.mutation<any, string>({
