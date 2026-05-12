@@ -330,10 +330,37 @@ export class LeaveService {
     if (!leaveReq) throw new NotFoundException('Leave request not found');
     if (leaveReq.status !== LeaveStatus.PENDING)
       throw new BadRequestException('Leave request is not in PENDING status');
-    return this.prisma.leaveRequest.update({
+
+    const updated = await this.prisma.leaveRequest.update({
       where: { id },
       data: { status: LeaveStatus.REJECTED, rejectionNote: dto.rejectionNote },
     });
+
+    const emp = await this.prisma.employee.findUnique({
+      where: { id: leaveReq.employeeId },
+      include: { user: true },
+    });
+    const lt = await this.prisma.leaveType.findUnique({ where: { id: leaveReq.leaveTypeId } });
+    if (emp?.user?.email) {
+      await this.notificationsService
+        .publish(
+          organizationId,
+          emp.id,
+          'LEAVE_REJECTED',
+          'EMAIL',
+          { email: emp.user.email, name: `${emp.firstName} ${emp.lastName}` },
+          {
+            leaveType: lt?.name ?? leaveReq.leaveTypeId,
+            startDate: leaveReq.startDate.toISOString().split('T')[0],
+            endDate: leaveReq.endDate.toISOString().split('T')[0],
+            totalDays: leaveReq.totalDays,
+            rejectionNote: dto.rejectionNote ?? '',
+          },
+        )
+        .catch(() => {});
+    }
+
+    return updated;
   }
 
   /**
