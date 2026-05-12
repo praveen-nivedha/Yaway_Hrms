@@ -52,6 +52,7 @@ enum AttendanceStatus {
   ABSENT
   HALF_DAY
   ON_LEAVE
+  INCOMPLETE
 }
 
 enum LeaveStatus {

@@ -10,10 +10,11 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'];
 
 const STATUS_STYLE: Record<string, { bg: string; text: string; label: string }> = {
-  PRESENT:  { bg: 'bg-green-100',  text: 'text-green-700',  label: 'Present' },
-  ABSENT:   { bg: 'bg-red-100',    text: 'text-red-700',    label: 'Absent' },
-  HALF_DAY: { bg: 'bg-yellow-100', text: 'text-yellow-700', label: 'Half Day' },
-  ON_LEAVE: { bg: 'bg-blue-100',   text: 'text-blue-700',   label: 'On Leave' },
+  PRESENT:    { bg: 'bg-green-100',  text: 'text-green-700',  label: 'Present' },
+  ABSENT:     { bg: 'bg-red-100',    text: 'text-red-700',    label: 'Absent' },
+  HALF_DAY:   { bg: 'bg-yellow-100', text: 'text-yellow-700', label: 'Half Day' },
+  ON_LEAVE:   { bg: 'bg-blue-100',   text: 'text-blue-700',   label: 'On Leave' },
+  INCOMPLETE: { bg: 'bg-orange-100', text: 'text-orange-700', label: 'Incomplete' },
 };
 
 function fmt(timeStr: string | null | undefined) {
@@ -73,7 +74,7 @@ export default function EmployeeAttendanceCalendar() {
   const selectedHoliday = selectedDate ? holidayMap.get(selectedDate) : null;
 
   // Summary counts
-  const counts = { PRESENT: 0, ABSENT: 0, HALF_DAY: 0, ON_LEAVE: 0 };
+  const counts = { PRESENT: 0, ABSENT: 0, HALF_DAY: 0, ON_LEAVE: 0, INCOMPLETE: 0 };
   attMap.forEach((r) => { if (counts[r.status as keyof typeof counts] !== undefined) counts[r.status as keyof typeof counts]++; });
   const holCount = [...holidayMap.keys()].filter((d) => d.startsWith(monthStr)).length;
 
@@ -94,11 +95,12 @@ export default function EmployeeAttendanceCalendar() {
       {/* Summary chips */}
       <div className="flex flex-wrap gap-2 mb-4">
         {([
-          { label: 'Present',  count: counts.PRESENT,  color: 'bg-green-100 text-green-700' },
-          { label: 'Absent',   count: counts.ABSENT,   color: 'bg-red-100 text-red-700' },
-          { label: 'Half Day', count: counts.HALF_DAY, color: 'bg-yellow-100 text-yellow-700' },
-          { label: 'On Leave', count: counts.ON_LEAVE, color: 'bg-blue-100 text-blue-700' },
-          { label: 'Holidays', count: holCount,         color: 'bg-purple-100 text-purple-700' },
+          { label: 'Present',    count: counts.PRESENT,     color: 'bg-green-100 text-green-700' },
+          { label: 'Absent',     count: counts.ABSENT,     color: 'bg-red-100 text-red-700' },
+          { label: 'Half Day',   count: counts.HALF_DAY,   color: 'bg-yellow-100 text-yellow-700' },
+          { label: 'On Leave',   count: counts.ON_LEAVE,   color: 'bg-blue-100 text-blue-700' },
+          { label: 'Incomplete', count: counts.INCOMPLETE, color: 'bg-orange-100 text-orange-700' },
+          { label: 'Holidays',   count: holCount,           color: 'bg-purple-100 text-purple-700' },
         ]).map(({ label, count, color }) => (
           <span key={label} className={`px-3 py-1 rounded-full text-xs font-medium ${color}`}>
             {label}: {count}

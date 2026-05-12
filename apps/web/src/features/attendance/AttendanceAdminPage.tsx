@@ -12,8 +12,8 @@ export default function AttendanceAdminPage() {
   const { data: records, isLoading } = useGetMonthlyAttendanceQuery({ month, employeeId: empFilter || undefined });
   const { data: employees } = useGetEmployeesQuery({});
 
-  const statusColor: Record<string, 'green' | 'red' | 'yellow' | 'blue'> = {
-    PRESENT: 'green', ABSENT: 'red', HALF_DAY: 'yellow', ON_LEAVE: 'blue',
+  const statusColor: Record<string, 'green' | 'red' | 'yellow' | 'blue' | 'orange'> = {
+    PRESENT: 'green', ABSENT: 'red', HALF_DAY: 'yellow', ON_LEAVE: 'blue', INCOMPLETE: 'orange',
   };
 
   const columns = [
