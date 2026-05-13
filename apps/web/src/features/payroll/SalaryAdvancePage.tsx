@@ -14,15 +14,21 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/Spinner';
 
-export default function SalaryAdvancePage() {
+interface Props {
+  mode?: 'personal' | 'admin';
+}
+
+export default function SalaryAdvancePage({ mode }: Props) {
   const { isAdmin } = useAuth();
+  const showAdminView = mode === 'admin' || (mode === undefined && isAdmin);
+
   const [showForm, setShowForm] = useState(false);
   const [amountRupees, setAmountRupees] = useState('');
   const [reason, setReason] = useState('');
   const [totalMonths, setTotalMonths] = useState(1);
 
-  const { data: myAdvances, isLoading: loadingMine } = useGetMyAdvancesQuery(undefined, { skip: isAdmin });
-  const { data: allAdvances, isLoading: loadingAll } = useGetAllAdvancesQuery(undefined, { skip: !isAdmin });
+  const { data: myAdvances, isLoading: loadingMine } = useGetMyAdvancesQuery(undefined, { skip: showAdminView });
+  const { data: allAdvances, isLoading: loadingAll } = useGetAllAdvancesQuery(undefined, { skip: !showAdminView });
   const [requestAdvance, { isLoading: requesting }] = useRequestAdvanceMutation();
   const [approveAdvance] = useApproveAdvanceMutation();
   const [rejectAdvance] = useRejectAdvanceMutation();
@@ -83,14 +89,14 @@ export default function SalaryAdvancePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-gray-900">Salary Advance</h1>
-        {!isAdmin && (
+        {!showAdminView && (
           <Button size="sm" onClick={() => setShowForm(!showForm)}>
             {showForm ? 'Cancel' : '+ Request Advance'}
           </Button>
         )}
       </div>
 
-      {!isAdmin && showForm && (
+      {!showAdminView && showForm && (
         <div className="rounded-lg border border-gray-200 bg-white p-6">
           <h2 className="text-sm font-semibold text-gray-700 mb-4">New Advance Request</h2>
           <div className="grid grid-cols-2 gap-4 max-w-lg">
@@ -118,7 +124,7 @@ export default function SalaryAdvancePage() {
         </div>
       )}
 
-      {isAdmin ? (
+      {showAdminView ? (
         <section>
           <h2 className="text-base font-semibold text-gray-700 mb-3">All Advance Requests</h2>
           {loadingAll ? <Spinner /> : <Table columns={adminColumns} data={allAdvances ?? []} />}
