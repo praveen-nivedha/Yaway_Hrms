@@ -212,7 +212,7 @@ export default function EmployeeAttendanceCalendar() {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => navigate(`/employee/attendance-correction?date=${selectedDate}`)}
+                onClick={() => navigate(`/my/attendance-correction?date=${selectedDate}`)}
               >
                 Request Correction for this day
               </Button>

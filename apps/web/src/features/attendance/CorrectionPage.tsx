@@ -9,9 +9,14 @@ import Input from '@/components/ui/Input';
 import Badge from '@/components/ui/Badge';
 import Spinner from '@/components/ui/Spinner';
 
-export default function CorrectionPage() {
+interface Props {
+  mode?: 'personal' | 'admin';
+}
+
+export default function CorrectionPage({ mode }: Props) {
   const { canReviewCorrections } = useAuth();
-  return canReviewCorrections ? <AdminCorrectionView /> : <EmployeeCorrectionView />;
+  const showAdminView = mode === 'admin' || (mode === undefined && canReviewCorrections);
+  return showAdminView ? <AdminCorrectionView /> : <EmployeeCorrectionView />;
 }
 
 function EmployeeCorrectionView() {

@@ -28,7 +28,7 @@ export default function LoginPage() {
       const result = await login(data).unwrap();
       dispatch(setAuth({ user: result.user, accessToken: result.accessToken, refreshToken: result.refreshToken }));
       if (result.user.role === 'EMPLOYEE') {
-        navigate('/employee/attendance');
+        navigate('/my/attendance');
       } else {
         navigate('/dashboard');
       }
