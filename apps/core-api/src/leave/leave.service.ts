@@ -591,8 +591,7 @@ export class LeaveService {
     if (!employee) return;
     const cursor = new Date(start);
     while (cursor <= end) {
-      const date = new Date(cursor);
-      date.setHours(0, 0, 0, 0);
+      const date = new Date(cursor.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) + 'T00:00:00.000Z');
 
       // Don't overwrite an existing check-in record (e.g. retroactive leave on a day
       // the employee already clocked in — preserve the attendance data).
