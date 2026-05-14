@@ -30,8 +30,7 @@ export class AttendanceSchedulerService {
         this.logger.log(`Auto-checked out ${result.updated} employee(s) for org ${org.id}`);
 
         // Send in-app notifications to affected employees
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+        const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) + 'T00:00:00.000Z');
 
         const affected = await this.prisma.attendanceDay.findMany({
           where: { organizationId: org.id, date: today, status: 'INCOMPLETE' },

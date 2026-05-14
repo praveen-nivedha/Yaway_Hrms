@@ -493,8 +493,7 @@ export class AttendanceService {
     });
     if (!employee) throw new BadRequestException('No employee profile found');
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) + 'T00:00:00.000Z');
 
     return this.prisma.attendanceDay.findUnique({
       where: { employeeId_date: { employeeId: employee.id, date: today } },
@@ -502,8 +501,7 @@ export class AttendanceService {
   }
 
   async getTodayStats(organizationId: string) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) + 'T00:00:00.000Z');
     const records = await this.prisma.attendanceDay.findMany({
       where: { organizationId, date: today },
       select: { status: true },
@@ -978,9 +976,11 @@ export class AttendanceService {
   }
 
   private getAttendanceDate() {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return today;
+    // Get IST date as YYYY-MM-DD, then return midnight UTC of that date.
+    // Prisma serialises @db.Date using UTC, so we must anchor to UTC midnight
+    // of the correct IST calendar day — not setHours() which gives 18:30 UTC prev-day.
+    const istDateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    return new Date(istDateStr + 'T00:00:00.000Z');
   }
 
   private calculateWorkedMinutes(checkIn: Date, checkOut: Date) {
@@ -1144,8 +1144,8 @@ export class AttendanceService {
   }
 
   async autoMarkAbsent(organizationId: string, dateStr?: string) {
-    const date = dateStr ? new Date(dateStr) : new Date();
-    date.setHours(0, 0, 0, 0);
+    const resolvedDateStr = dateStr ?? new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const date = new Date(resolvedDateStr + 'T00:00:00.000Z');
 
     const holiday = await this.prisma.holiday.findFirst({
       where: { organizationId, date },
@@ -1276,12 +1276,9 @@ export class AttendanceService {
   }
 
   async autoCheckout(organizationId: string) {
-    const now = new Date();
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-
-    const cutoff = new Date(today);
-    cutoff.setHours(23, 59, 59, 0);
+    const istDateStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const today = new Date(istDateStr + 'T00:00:00.000Z');
+    const cutoff = new Date(istDateStr + 'T18:29:59.000Z'); // 23:59:59 IST = 18:29:59 UTC
 
     const openRecords = await this.prisma.attendanceDay.findMany({
       where: {
