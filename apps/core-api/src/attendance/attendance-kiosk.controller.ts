@@ -1,4 +1,5 @@
 import { Body, Controller, Post, Req } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AttendanceService } from './attendance.service';
 import { ActivateKioskDto } from './dto/activate-kiosk.dto';
@@ -6,6 +7,7 @@ import { KioskAttendanceDto } from './dto/kiosk-attendance.dto';
 import { KioskEmployeeDto } from './dto/kiosk-employee.dto';
 import { KioskSessionDto } from './dto/kiosk-session.dto';
 
+@ApiTags('Attendance - Kiosk')
 @Controller('attendance/kiosk')
 export class AttendanceKioskController {
   constructor(private readonly attendanceService: AttendanceService) {}

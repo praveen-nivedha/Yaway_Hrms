@@ -16,12 +16,15 @@ import { SalaryAdvanceService } from './salary-advance.service';
 import { CreatePayrollPolicyDto } from './dto/create-payroll-policy.dto';
 import { SetEmployeeSalaryDto } from './dto/set-employee-salary.dto';
 import { CreateSalaryAdvanceDto } from './dto/create-salary-advance.dto';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
+@ApiTags('Payroll')
+@ApiBearerAuth()
 @Controller('payroll')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class PayrollController {

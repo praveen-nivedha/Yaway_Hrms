@@ -19,12 +19,15 @@ import { ReinstateEmployeeDto } from './dto/reinstate-employee.dto';
 import { SetEmployeeRoleDto } from './dto/set-employee-role.dto';
 import { UpdateEmployeeStatusDto } from './dto/update-employee-status.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { EmployeeStatus, Role, SeparationType, SettlementStatus } from '@prisma/client';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
+@ApiTags('Employees')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('employees')
 export class EmployeesController {

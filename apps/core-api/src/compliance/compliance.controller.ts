@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ComplianceService } from './compliance.service';
 import { RequestReportDto } from './dto/request-report.dto';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,6 +22,8 @@ import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
+@ApiTags('Compliance')
+@ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard, FeatureFlagGuard)
 @Feature('compliance')
 @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)

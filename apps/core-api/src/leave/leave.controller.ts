@@ -19,12 +19,15 @@ import { RejectLeaveDto } from './dto/reject-leave.dto';
 import { CreateHolidayDto } from './dto/create-holiday.dto';
 import { SetWorkweekPolicyDto } from './dto/create-workweek-policy.dto';
 import { EncashLeaveDto } from './dto/encash-leave.dto';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
+@ApiTags('Leave')
+@ApiBearerAuth()
 @Controller('leave')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LeaveController {

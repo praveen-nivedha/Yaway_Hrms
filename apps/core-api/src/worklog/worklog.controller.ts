@@ -13,10 +13,13 @@ import {
 import { WorklogService } from './worklog.service';
 import { CreateWorklogDto } from './dto/create-worklog.dto';
 import { UpdateWorklogDto } from './dto/update-worklog.dto';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
+@ApiTags('Worklog')
+@ApiBearerAuth()
 @Controller('worklog')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class WorklogController {
