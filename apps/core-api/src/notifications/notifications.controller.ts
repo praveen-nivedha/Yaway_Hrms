@@ -9,6 +9,7 @@ import {
   UseGuards,
   Req,
 } from '@nestjs/common';
+import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from './notifications.service';
 import { InAppService } from './in-app.service';
@@ -18,6 +19,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request';
 
+@ApiTags('Notifications')
 @Controller('notifications')
 export class NotificationsController {
   constructor(
@@ -38,6 +40,7 @@ export class NotificationsController {
     return this.notificationsService.updateLog(id, body.status, body.error);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN)
   @Get('log')
@@ -45,18 +48,21 @@ export class NotificationsController {
     return this.notificationsService.getLogs(req.user.organizationId);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('inbox')
   getInbox(@Req() req: AuthenticatedRequest) {
     return this.inAppService.getInbox(req.user.id, req.user.organizationId);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch('read-all')
   markAllRead(@Req() req: AuthenticatedRequest) {
     return this.inAppService.markAllRead(req.user.id, req.user.organizationId);
   }
 
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Patch(':id/read')
   markRead(@Param('id') id: string, @Req() req: AuthenticatedRequest) {

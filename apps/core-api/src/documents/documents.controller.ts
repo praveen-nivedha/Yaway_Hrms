@@ -6,10 +6,12 @@ import {
   Headers,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
+@ApiTags('Documents')
 @Controller('documents')
 export class DocumentsController {
   constructor(
