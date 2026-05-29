@@ -2,7 +2,7 @@ import { api } from '@/app/api';
 
 export const leaveApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    getLeaveRequests: builder.query<any[], { status?: string }>({
+    getLeaveRequests: builder.query<any[], { status?: string; employeeId?: string }>({
       query: (params) => ({ url: '/leave/requests', params }),
       transformResponse: (res: any) => res.data,
       providesTags: ['Leave'],

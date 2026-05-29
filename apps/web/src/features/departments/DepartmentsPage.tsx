@@ -54,11 +54,6 @@ export default function DepartmentsPage() {
     defaultValues: { name: '', defaultAttendanceMode: 'IP_WHITELIST', headEmployeeId: '' },
   });
 
-  const employeesById = useMemo(
-    () => Object.fromEntries((employees ?? []).map((employee) => [employee.id, employee])),
-    [employees],
-  );
-
   const departmentEmployees = useMemo(
     () => (employees ?? []).filter((employee) => employee.departmentId === selectedDepartment?.id),
     [employees, selectedDepartment?.id],
@@ -122,10 +117,10 @@ export default function DepartmentsPage() {
     {
       key: 'head',
       header: 'Department Head',
-      render: (department: Department) => {
-        const head = department.headEmployeeId ? employeesById[department.headEmployeeId] : null;
-        return head ? `${head.firstName} ${head.lastName}` : '-';
-      },
+      render: (department: Department) =>
+        department.headEmployee
+          ? `${department.headEmployee.firstName} ${department.headEmployee.lastName}`
+          : '-',
     },
     {
       key: 'actions',

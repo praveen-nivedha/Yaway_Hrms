@@ -9,6 +9,7 @@ import {
   useCompleteWorklogMutation,
   useDeleteWorklogMutation,
 } from './worklogApi';
+import { useAuth } from '@/hooks/useAuth';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -18,10 +19,14 @@ import TaskTimer from './TaskTimer';
 import { format } from 'date-fns';
 
 export default function WorklogPage() {
+  const { user } = useAuth();
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [showForm, setShowForm] = useState(false);
   const [editLog, setEditLog] = useState<any | null>(null);
-  const { data: logs, isLoading, refetch } = useGetWorklogsQuery({ date: date || undefined });
+  const { data: logs, isLoading, refetch } = useGetWorklogsQuery({
+    date: date || undefined,
+    employeeId: user?.employeeId || undefined,
+  });
   const [createWorklog, { isLoading: creating }] = useCreateWorklogMutation();
   const [updateWorklog, { isLoading: updating }] = useUpdateWorklogMutation();
   const [startWorklog] = useStartWorklogMutation();
@@ -143,6 +148,11 @@ export default function WorklogPage() {
                 <Badge label={log.status ?? 'TODO'} variant={statusColor[log.status ?? 'TODO']} />
                 {log.status === 'IN_PROGRESS' && log.startTime && (
                   <TaskTimer startTime={log.startTime} />
+                )}
+                {log.status === 'DONE' && log.durationMinutes != null && log.durationMinutes > 0 && (
+                  <span className="font-mono text-sm font-semibold text-green-700">
+                    {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m
+                  </span>
                 )}
                 {log.status === 'TODO' && (
                   <>

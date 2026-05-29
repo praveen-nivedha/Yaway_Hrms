@@ -13,7 +13,7 @@ export const attendanceApi = api.injectEndpoints({
       transformResponse: (res: any) => res.data,
       invalidatesTags: ['Attendance'],
     }),
-    getMyAttendance: builder.query<AttendanceDay[], { month: string }>({
+    getMyAttendance: builder.query<AttendanceDay[], { month: string; employeeId?: string }>({
       query: (params) => ({ url: '/attendance/month', params }),
       transformResponse: (res: any) => res.data,
       providesTags: ['Attendance'],

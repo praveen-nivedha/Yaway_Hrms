@@ -5,7 +5,8 @@ import Badge from '@/components/ui/Badge';
 
 function DownloadButton({ payrollId }: { payrollId: string }) {
   const [skip, setSkip] = useState(true);
-  const { data, isFetching } = useGetPayslipUrlQuery(payrollId, { skip });
+  const [attempted, setAttempted] = useState(false);
+  const { data, isFetching, isError } = useGetPayslipUrlQuery(payrollId, { skip });
 
   useEffect(() => {
     if (data?.url && !skip) {
@@ -14,9 +15,22 @@ function DownloadButton({ payrollId }: { payrollId: string }) {
     }
   }, [data, skip]);
 
+  const handleClick = () => {
+    setAttempted(true);
+    setSkip(false);
+  };
+
+  if (attempted && isError) {
+    return (
+      <p className="mt-4 text-sm text-amber-600">
+        Payslip is still being generated — please try again in a moment.
+      </p>
+    );
+  }
+
   return (
     <button
-      onClick={() => setSkip(false)}
+      onClick={handleClick}
       disabled={isFetching}
       className="mt-4 inline-block text-sm text-[#1E3A5F] hover:underline disabled:opacity-50"
     >
@@ -94,7 +108,9 @@ export default function PayslipPage() {
                 <span className="text-xl font-bold text-[#1E3A5F]">₹{((selected.netSalary ?? 0) / 100).toLocaleString('en-IN')}</span>
               </div>
 
-              {selected.payslipUrl && <DownloadButton payrollId={selected.id} />}
+              {(selected.status === 'APPROVED' || selected.status === 'PAID') && (
+                <DownloadButton payrollId={selected.id} />
+              )}
             </div>
           )}
         </>

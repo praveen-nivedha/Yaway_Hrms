@@ -185,8 +185,8 @@ export default function LeaveAdminPage() {
   const requestColumns = [
     { key: 'employeeId', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : r.employeeId },
     { key: 'leaveType', header: 'Type', render: (r: any) => r.leaveType?.name ?? r.leaveTypeId },
-    { key: 'startDate', header: 'From', render: (r: any) => new Date(r.startDate).toLocaleDateString('en-IN') },
-    { key: 'endDate', header: 'To', render: (r: any) => new Date(r.endDate).toLocaleDateString('en-IN') },
+    { key: 'startDate', header: 'From', render: (r: any) => new Date(r.startDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
+    { key: 'endDate', header: 'To', render: (r: any) => new Date(r.endDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
     { key: 'totalDays', header: 'Days' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
     {
@@ -217,7 +217,7 @@ export default function LeaveAdminPage() {
 
   const holidayColumns = [
     { key: 'name', header: 'Holiday' },
-    { key: 'date', header: 'Date', render: (r: any) => new Date(r.date).toLocaleDateString('en-IN') },
+    { key: 'date', header: 'Date', render: (r: any) => new Date(r.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
     { key: 'isOptional', header: 'Type', render: (r: any) => r.isOptional ? 'Optional' : 'Mandatory' },
     {
       key: 'actions', header: '', render: (r: any) => isHrAdmin ? (
