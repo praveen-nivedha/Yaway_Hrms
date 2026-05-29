@@ -19,7 +19,7 @@ interface Props {
 }
 
 export default function SalaryAdvancePage({ mode }: Props) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isSuperAdmin } = useAuth();
   const showAdminView = mode === 'admin' || (mode === undefined && isAdmin);
 
   const [showForm, setShowForm] = useState(false);
@@ -78,7 +78,9 @@ export default function SalaryAdvancePage({ mode }: Props) {
     {
       key: 'actions', header: '', render: (r: any) => r.status === 'PENDING' ? (
         <div className="flex gap-2">
-          <Button size="sm" onClick={async () => { try { await approveAdvance(r.id).unwrap(); toast.success('Approved'); } catch { toast.error('Failed'); } }}>Approve</Button>
+          {isSuperAdmin && (
+            <Button size="sm" onClick={async () => { try { await approveAdvance(r.id).unwrap(); toast.success('Approved'); } catch { toast.error('Failed'); } }}>Approve</Button>
+          )}
           <Button size="sm" variant="danger" onClick={async () => { try { await rejectAdvance(r.id).unwrap(); toast.success('Rejected'); } catch { toast.error('Failed'); } }}>Reject</Button>
         </div>
       ) : null,

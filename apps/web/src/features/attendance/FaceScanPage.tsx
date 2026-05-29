@@ -51,7 +51,7 @@ export default function FaceScanPage() {
     skip: !employeeId,
   });
   const { data: todayStatus, isLoading: loadingStatus, refetch } = useGetTodayStatusQuery();
-  const { data: attendance, isLoading: loadingHistory } = useGetMyAttendanceQuery({ month });
+  const { data: attendance, isLoading: loadingHistory } = useGetMyAttendanceQuery({ month, employeeId: employeeId || undefined });
   const today = format(new Date(), 'yyyy-MM-dd');
   const { data: shiftAssignment } = useGetEmployeeShiftQuery(
     { employeeId, date: today },
@@ -74,7 +74,7 @@ export default function FaceScanPage() {
     {
       key: 'date',
       header: 'Date',
-      render: (row: any) => new Date(row.date).toLocaleDateString('en-IN'),
+      render: (row: any) => new Date(row.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }),
     },
     {
       key: 'status',
@@ -91,6 +91,7 @@ export default function FaceScanPage() {
           ? new Date(row.checkIn).toLocaleTimeString('en-IN', {
               hour: '2-digit',
               minute: '2-digit',
+              timeZone: 'Asia/Kolkata',
             })
           : '-',
     },
@@ -102,6 +103,7 @@ export default function FaceScanPage() {
           ? new Date(row.checkOut).toLocaleTimeString('en-IN', {
               hour: '2-digit',
               minute: '2-digit',
+              timeZone: 'Asia/Kolkata',
             })
           : '-',
     },

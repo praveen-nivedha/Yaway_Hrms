@@ -101,12 +101,14 @@ export class LeaveController {
   @Get('requests') findAllRequests(
     @Req() req: AuthenticatedRequest,
     @Query('status') status?: string,
+    @Query('employeeId') employeeId?: string,
   ) {
     return this.leaveService.findAllRequests(
       req.user.id,
       req.user.organizationId,
       req.user.role,
       status,
+      employeeId,
     );
   }
   @Patch('requests/:id/approve')

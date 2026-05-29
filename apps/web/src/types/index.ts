@@ -22,6 +22,7 @@ export interface Department {
   code: string;
   defaultAttendanceMode: 'IP_WHITELIST' | 'GEO_FENCE' | 'KIOSK';
   headEmployeeId?: string | null;
+  headEmployee?: { id: string; firstName: string; lastName: string; employeeCode: string } | null;
 }
 
 export interface EmployeeUserSummary {

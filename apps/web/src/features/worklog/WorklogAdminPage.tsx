@@ -77,7 +77,7 @@ export default function WorklogAdminPage() {
                     {!date && log.date && <span>{new Date(log.date).toLocaleDateString('en-IN')}</span>}
                     {log.projectName && <span>Project: {log.projectName}</span>}
                     {log.clientName && <span>Client: {log.clientName}</span>}
-                    {log.durationMinutes != null && <span>Duration: {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m</span>}
+                    {log.durationMinutes > 0 && <span>Duration: {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m</span>}
                   </div>
                 </div>
                 {log.employee && (

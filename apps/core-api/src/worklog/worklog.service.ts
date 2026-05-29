@@ -67,6 +67,9 @@ export class WorklogService {
 
     return this.prisma.worklogEntry.findMany({
       where,
+      include: {
+        employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },
+      },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
     });
   }

@@ -13,10 +13,26 @@ export class DepartmentsService {
   constructor(private prisma: PrismaService) {}
 
   async findAll(organizationId: string) {
-    return this.prisma.department.findMany({
+    const departments = await this.prisma.department.findMany({
       where: { organizationId },
       orderBy: { name: 'asc' },
     });
+
+    const headIds = departments.map((d) => d.headEmployeeId).filter(Boolean) as string[];
+    const headMap = new Map<string, { id: string; firstName: string; lastName: string; employeeCode: string }>();
+
+    if (headIds.length > 0) {
+      const heads = await this.prisma.employee.findMany({
+        where: { id: { in: headIds } },
+        select: { id: true, firstName: true, lastName: true, employeeCode: true },
+      });
+      heads.forEach((h) => headMap.set(h.id, h));
+    }
+
+    return departments.map((d) => ({
+      ...d,
+      headEmployee: d.headEmployeeId ? (headMap.get(d.headEmployeeId) ?? null) : null,
+    }));
   }
 
   async findOne(id: string, organizationId: string) {

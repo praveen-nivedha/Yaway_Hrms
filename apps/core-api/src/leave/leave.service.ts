@@ -204,6 +204,7 @@ export class LeaveService {
     organizationId: string,
     role: string,
     status?: string,
+    targetEmployeeId?: string,
   ) {
     const isHr = [
       'SUPER_ADMIN',
@@ -212,6 +213,16 @@ export class LeaveService {
       'DEPT_HEAD',
     ].includes(role);
     const statusFilter = status ? { status: status as LeaveStatus } : {};
+
+    // If a specific employeeId is passed (e.g. "My Leave" for HR users), always filter by it
+    if (targetEmployeeId) {
+      return this.prisma.leaveRequest.findMany({
+        where: { organizationId, employeeId: targetEmployeeId, ...statusFilter },
+        include: { leaveType: true },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
+
     if (isHr) {
       return this.prisma.leaveRequest.findMany({
         where: { organizationId, ...statusFilter },

@@ -66,7 +66,14 @@ export class RecruitmentService {
     dto: UpdateJobPostingDto,
   ) {
     await this.findOnePosting(id, organizationId);
-    return this.prisma.jobPosting.update({ where: { id }, data: { ...dto } });
+    const { closingDate, ...rest } = dto;
+    return this.prisma.jobPosting.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(closingDate !== undefined ? { closingDate: new Date(closingDate) } : {}),
+      },
+    });
   }
 
   async closePosting(id: string, organizationId: string) {

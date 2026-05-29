@@ -10,6 +10,7 @@ import {
   useCreateLeaveRequestMutation,
   useEncashLeaveMutation,
 } from './leaveApi';
+import { useAuth } from '@/hooks/useAuth';
 import Table from '@/components/ui/Table';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
@@ -26,12 +27,15 @@ const schema = z.object({
 type LeaveForm = z.infer<typeof schema>;
 
 export default function LeavePortalPage() {
+  const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
   const [encashModal, setEncashModal] = useState<{ open: boolean; balance: any }>({ open: false, balance: null });
   const [encashDays, setEncashDays] = useState(1);
   const { data: types } = useGetLeaveTypesQuery();
   const { data: balances, isLoading: loadingBalances } = useGetLeaveBalancesQuery({});
-  const { data: requests, isLoading: loadingRequests } = useGetLeaveRequestsQuery({});
+  const { data: requests, isLoading: loadingRequests } = useGetLeaveRequestsQuery({
+    employeeId: user?.employeeId || undefined,
+  });
   const [createLeave, { isLoading: submitting }] = useCreateLeaveRequestMutation();
   const [encashLeave, { isLoading: encashing }] = useEncashLeaveMutation();
 
@@ -70,8 +74,8 @@ export default function LeavePortalPage() {
 
   const columns = [
     { key: 'leaveType', header: 'Type', render: (r: any) => r.leaveType?.name ?? r.leaveTypeId },
-    { key: 'startDate', header: 'From', render: (r: any) => new Date(r.startDate).toLocaleDateString('en-IN') },
-    { key: 'endDate', header: 'To', render: (r: any) => new Date(r.endDate).toLocaleDateString('en-IN') },
+    { key: 'startDate', header: 'From', render: (r: any) => new Date(r.startDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
+    { key: 'endDate', header: 'To', render: (r: any) => new Date(r.endDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
     { key: 'totalDays', header: 'Days' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
   ];
@@ -91,7 +95,7 @@ export default function LeavePortalPage() {
             <div key={b.leaveTypeId} className="bg-white rounded-lg border border-gray-200 p-4">
               <p className="text-xs text-gray-500 mb-1">{b.leaveType?.name ?? b.leaveTypeId}</p>
               <p className="text-2xl font-bold" style={{ color: '#1E3A5F' }}>{b.remaining ?? 0}</p>
-              <p className="text-xs text-gray-400">{b.used ?? 0} used of {b.total ?? 0}</p>
+              <p className="text-xs text-gray-400">{b.used ?? 0} used of {b.allocated ?? 0}</p>
               {(b.leaveType?.encashmentRate ?? 0) > 0 && (b.remaining ?? 0) > 0 && (
                 <button
                   className="text-xs underline ml-0 mt-1 block"

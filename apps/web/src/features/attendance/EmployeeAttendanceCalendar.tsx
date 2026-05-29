@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useGetMyAttendanceQuery } from './attendanceApi';
-import { useGetHolidaysQuery } from '@/features/leave/leaveApi';
+import { useGetHolidaysQuery, useGetWorkweekQuery } from '@/features/leave/leaveApi';
+import { useAuth } from '@/hooks/useAuth';
 import Spinner from '@/components/ui/Spinner';
 import Button from '@/components/ui/Button';
 
@@ -30,13 +31,18 @@ function fmtHours(minutes: number) {
 export default function EmployeeAttendanceCalendar() {
   const today = new Date();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth() + 1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const monthStr = `${year}-${String(month).padStart(2, '0')}`;
-  const { data: records, isLoading: loadingAtt } = useGetMyAttendanceQuery({ month: monthStr });
+  const { data: records, isLoading: loadingAtt } = useGetMyAttendanceQuery(
+    { month: monthStr, employeeId: user?.employeeId || undefined },
+    { refetchOnMountOrArgChange: true },
+  );
   const { data: holidays, isLoading: loadingHol } = useGetHolidaysQuery();
+  const { data: workweek, isLoading: loadingWw } = useGetWorkweekQuery();
 
   const goBack = () => {
     setSelectedDate(null);
@@ -60,6 +66,13 @@ export default function EmployeeAttendanceCalendar() {
     holidayMap.set(new Date(h.date).toISOString().slice(0, 10), h.name);
   });
 
+  // Non-working days set: dayOfWeek numbers (0=Sun … 6=Sat). Default Sun+Sat if policy not set.
+  const offDays = new Set<number>(
+    workweek && workweek.length > 0
+      ? workweek.filter((w: any) => !w.isWorkday).map((w: any) => w.dayOfWeek as number)
+      : [0, 6],
+  );
+
   // Calendar grid
   const firstDay = new Date(year, month - 1, 1).getDay();
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -78,7 +91,7 @@ export default function EmployeeAttendanceCalendar() {
   attMap.forEach((r) => { if (counts[r.status as keyof typeof counts] !== undefined) counts[r.status as keyof typeof counts]++; });
   const holCount = [...holidayMap.keys()].filter((d) => d.startsWith(monthStr)).length;
 
-  if (loadingAtt || loadingHol) return <Spinner />;
+  if (loadingAtt || loadingHol || loadingWw) return <Spinner />;
 
   return (
     <div className="max-w-2xl">
@@ -128,6 +141,8 @@ export default function EmployeeAttendanceCalendar() {
             const isFuture = dateStr > todayStr;
             const isSelected = dateStr === selectedDate;
             const style = status ? STATUS_STYLE[status] : null;
+            const dow = (firstDay + (day - 1)) % 7;
+            const isOffDay = offDays.has(dow) && !status && !holidayName;
 
             return (
               <button
@@ -135,11 +150,11 @@ export default function EmployeeAttendanceCalendar() {
                 onClick={() => setSelectedDate(isSelected ? null : dateStr)}
                 className={`h-20 border-b border-r border-gray-100 p-1.5 flex flex-col text-left w-full transition-all
                   ${isSelected ? 'ring-2 ring-inset ring-[#1E3A5F]' : ''}
-                  ${holidayName ? 'bg-purple-50 hover:bg-purple-100' : style ? `${style.bg} hover:brightness-95` : isFuture ? 'bg-white' : 'bg-gray-50 hover:bg-gray-100'}
+                  ${holidayName ? 'bg-purple-50 hover:bg-purple-100' : style ? `${style.bg} hover:brightness-95` : isOffDay ? 'bg-slate-100 hover:bg-slate-200' : isFuture ? 'bg-white' : 'bg-gray-50 hover:bg-gray-100'}
                 `}
               >
                 <span className={`text-xs font-semibold w-6 h-6 flex items-center justify-center rounded-full
-                  ${isToday ? 'bg-[#1E3A5F] text-white' : style ? style.text : 'text-gray-400'}
+                  ${isToday ? 'bg-[#1E3A5F] text-white' : style ? style.text : isOffDay ? 'text-slate-400' : 'text-gray-400'}
                 `}>
                   {day}
                 </span>
@@ -149,6 +164,9 @@ export default function EmployeeAttendanceCalendar() {
                     <span className="text-[9px] text-purple-600 font-medium leading-tight truncate" title={holidayName}>
                       {holidayName}
                     </span>
+                  )}
+                  {isOffDay && (
+                    <span className="text-[9px] text-slate-400 font-medium leading-tight">Off</span>
                   )}
                   {status && (
                     <span className={`text-[9px] font-medium leading-tight ${style?.text}`}>
@@ -185,6 +203,10 @@ export default function EmployeeAttendanceCalendar() {
               </span>
             )}
           </div>
+
+          {selectedDate && offDays.has(new Date(selectedDate + 'T12:00:00').getDay()) && !selectedRecord && !selectedHoliday && (
+            <p className="text-xs text-slate-400 mt-1">Non-working day</p>
+          )}
 
           {selectedRecord ? (
             <div className="mt-3 grid grid-cols-3 gap-3">
@@ -232,6 +254,10 @@ export default function EmployeeAttendanceCalendar() {
         <div className="flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-sm bg-purple-50 border border-purple-200" />
           <span className="text-xs text-gray-500">Holiday</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-3 h-3 rounded-sm bg-slate-100 border border-slate-200" />
+          <span className="text-xs text-gray-500">Off</span>
         </div>
       </div>
     </div>

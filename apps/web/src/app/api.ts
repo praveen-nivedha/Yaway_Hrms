@@ -46,5 +46,7 @@ export const api = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
   tagTypes: ['Employee', 'Department', 'Attendance', 'Leave', 'Payroll', 'Expense', 'Announcement', 'Recruitment', 'Performance', 'Compliance', 'Organization', 'Notifications', 'AuditLog', 'Shift', 'Worklog'],
+  refetchOnFocus: true,
+  refetchOnReconnect: true,
   endpoints: () => ({}),
 });

@@ -44,7 +44,11 @@ function OrgCard({ node }: { node: OrgNode }) {
           <div className="w-px h-5 bg-gray-300" />
 
           {/* Children row */}
-          <div className="flex items-start">
+          <div className="relative flex items-start">
+            {/* Bridge: connects parent stem to the horizontal bar at the row center */}
+            {node.reports.length > 1 && (
+              <div className="absolute left-1/2 top-0 h-5 w-px -translate-x-1/2 bg-gray-300" />
+            )}
             {node.reports.map((child, idx) => {
               const isFirst = idx === 0;
               const isLast = idx === node.reports.length - 1;
