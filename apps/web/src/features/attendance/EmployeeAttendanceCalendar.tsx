@@ -19,7 +19,7 @@ const STATUS_STYLE: Record<string, { bg: string; text: string; label: string }> 
 
 function fmt(timeStr: string | null | undefined) {
   if (!timeStr) return '—';
-  return new Date(timeStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  return new Date(timeStr).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 }
 
 function fmtHours(minutes: number) {
@@ -69,7 +69,7 @@ export default function EmployeeAttendanceCalendar() {
   ];
   while (cells.length % 7 !== 0) cells.push(null);
 
-  const todayStr = today.toISOString().slice(0, 10);
+  const todayStr = today.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
   const selectedRecord = selectedDate ? attMap.get(selectedDate) : null;
   const selectedHoliday = selectedDate ? holidayMap.get(selectedDate) : null;
 
@@ -173,7 +173,7 @@ export default function EmployeeAttendanceCalendar() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-sm font-semibold text-gray-900">
-                {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {new Date(selectedDate + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}
               </p>
               {selectedHoliday && (
                 <p className="text-xs text-purple-600 font-medium mt-0.5">{selectedHoliday}</p>

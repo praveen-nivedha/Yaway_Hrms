@@ -17,11 +17,11 @@ export default function AttendanceAdminPage() {
   };
 
   const columns = [
-    { key: 'date', header: 'Date', render: (r: any) => new Date(r.date).toLocaleDateString('en-IN') },
+    { key: 'date', header: 'Date', render: (r: any) => new Date(r.date).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
     { key: 'employeeId', header: 'Employee', render: (r: any) => r.employee ? `${r.employee.firstName} ${r.employee.lastName}` : r.employeeId },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
-    { key: 'checkIn', header: 'Check In', render: (r: any) => r.checkIn ? new Date(r.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '-' },
-    { key: 'checkOut', header: 'Check Out', render: (r: any) => r.checkOut ? new Date(r.checkOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '-' },
+    { key: 'checkIn', header: 'Check In', render: (r: any) => r.checkIn ? new Date(r.checkIn).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '-' },
+    { key: 'checkOut', header: 'Check Out', render: (r: any) => r.checkOut ? new Date(r.checkOut).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '-' },
     { key: 'workedMinutes', header: 'Hours', render: (r: any) => `${Math.floor(r.workedMinutes / 60)}h ${r.workedMinutes % 60}m` },
   ];
 

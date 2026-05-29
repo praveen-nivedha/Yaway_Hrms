@@ -1051,10 +1051,10 @@ export class AttendanceService {
         employeeId: employee.id,
         date: new Date(dto.date),
         requestedCheckIn: dto.requestedCheckIn
-          ? new Date(`${dto.date}T${dto.requestedCheckIn}`)
+          ? new Date(`${dto.date}T${dto.requestedCheckIn}:00+05:30`)
           : undefined,
         requestedCheckOut: dto.requestedCheckOut
-          ? new Date(`${dto.date}T${dto.requestedCheckOut}`)
+          ? new Date(`${dto.date}T${dto.requestedCheckOut}:00+05:30`)
           : undefined,
         reason: dto.reason,
       },
