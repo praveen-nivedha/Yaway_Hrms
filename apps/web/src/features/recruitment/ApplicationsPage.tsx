@@ -89,13 +89,16 @@ export default function ApplicationsPage() {
           {loadingRounds ? <Spinner /> : (
             <div className="space-y-2 max-h-48 overflow-y-auto">
               {(rounds ?? []).map((r: any) => (
-                <div key={r.id} className="flex items-center justify-between rounded border border-gray-200 p-2 text-sm">
-                  <span className="font-medium">R{r.roundNumber}</span>
-                  <span className="text-gray-600 ml-2">{r.roundType}</span>
-                  {r.scheduledAt && <span className="text-gray-400 ml-2 text-xs">{new Date(r.scheduledAt).toLocaleDateString('en-IN')}</span>}
-                  <span className={`ml-auto text-xs font-medium px-2 py-0.5 rounded-full ${r.result === 'PASS' ? 'bg-green-100 text-green-700' : r.result === 'FAIL' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                    {r.result ?? 'PENDING'}
-                  </span>
+                <div key={r.id} className="rounded border border-gray-200 p-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">R{r.roundNumber}</span>
+                    <span className="text-gray-600 ml-2">{r.roundType}</span>
+                    {r.scheduledAt && <span className="text-gray-400 ml-2 text-xs">{new Date(r.scheduledAt).toLocaleDateString('en-IN')}</span>}
+                    <span className={`ml-auto text-xs font-medium px-2 py-0.5 rounded-full ${r.result === 'PASS' ? 'bg-green-100 text-green-700' : r.result === 'FAIL' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>
+                      {r.result ?? 'PENDING'}
+                    </span>
+                  </div>
+                  {r.notes && <p className="mt-1 text-xs text-gray-500">{r.notes}</p>}
                 </div>
               ))}
               {(!rounds || rounds.length === 0) && <p className="text-xs text-gray-400">No rounds yet.</p>}

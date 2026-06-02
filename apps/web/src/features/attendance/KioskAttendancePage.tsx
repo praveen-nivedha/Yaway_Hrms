@@ -547,6 +547,7 @@ export default function KioskAttendancePage() {
                   muted
                   playsInline
                   className="aspect-[4/3] w-full object-cover"
+                  style={{ transform: 'scaleX(-1)' }}
                 />
                 {cameraReady && (
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

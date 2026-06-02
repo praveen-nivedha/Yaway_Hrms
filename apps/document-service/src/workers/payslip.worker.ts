@@ -15,9 +15,13 @@ export interface PayslipJobData {
     employeeName: string;
     employeeCode: string;
     department: string;
-    designation?: string;
     bankAccount?: string;
     pan?: string;
+    joiningDate?: string;
+    employmentType?: string;
+    pfNumber?: string;
+    daysWorked?: number;
+    lopDays?: number;
     month: string;
     year: number;
     earningsRows: Array<{ earningLabel: string; earningAmount: string; deductionLabel?: string; deductionAmount?: string }>;

@@ -96,6 +96,7 @@ export default function JobPostingsPage() {
     { key: 'title', header: 'Title' },
     { key: 'department', header: 'Department', render: (r: any) => r.department?.name ?? '-' },
     { key: 'salaryMin', header: 'Salary Range', render: (r: any) => r.salaryMin ? `₹${(r.salaryMin / 100).toLocaleString('en-IN')} – ₹${r.salaryMax ? (r.salaryMax / 100).toLocaleString('en-IN') : '?'}` : '-' },
+    { key: 'closingDate', header: 'Closing Date', render: (r: any) => r.closingDate ? new Date(r.closingDate).toLocaleDateString('en-IN') : '-' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status ?? 'OPEN'} variant={statusColor[r.status ?? 'OPEN']} /> },
     {
       key: 'actions', header: '', render: (r: any) => (

@@ -39,7 +39,7 @@ export default function EmployeeAttendanceCalendar() {
   const monthStr = `${year}-${String(month).padStart(2, '0')}`;
   const { data: records, isLoading: loadingAtt } = useGetMyAttendanceQuery(
     { month: monthStr, employeeId: user?.employeeId || undefined },
-    { refetchOnMountOrArgChange: true },
+    { refetchOnMountOrArgChange: true, pollingInterval: 30000 },
   );
   const { data: holidays, isLoading: loadingHol } = useGetHolidaysQuery();
   const { data: workweek, isLoading: loadingWw } = useGetWorkweekQuery();

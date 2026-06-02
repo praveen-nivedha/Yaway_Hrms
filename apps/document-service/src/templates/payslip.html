@@ -1,73 +1,154 @@
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="UTF-8">
 <style>
-  body { font-family: Arial, sans-serif; margin: 0; padding: 20px; color: #333; }
-  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1E3A5F; padding-bottom: 15px; margin-bottom: 20px; }
-  .org-name { font-size: 22px; font-weight: bold; color: #1E3A5F; }
-  .payslip-title { font-size: 18px; color: #666; }
-  .employee-section { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; background: #f8f9fa; padding: 15px; border-radius: 4px; }
-  .field { margin-bottom: 8px; }
-  .label { font-size: 11px; color: #888; text-transform: uppercase; }
-  .value { font-size: 13px; font-weight: bold; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
-  th { background: #1E3A5F; color: white; padding: 8px 12px; text-align: left; font-size: 12px; }
-  td { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; }
-  .amount { text-align: right; }
-  .total-row td { font-weight: bold; background: #f0f4ff; }
-  .net-pay { text-align: center; background: #1E3A5F; color: white; padding: 15px; border-radius: 4px; margin-top: 15px; }
-  .net-pay .amount { font-size: 24px; font-weight: bold; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; font-size: 12px; color: #222; background: #fff; padding: 24px; }
+
+  /* Header */
+  .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #1E3A5F; padding-bottom: 12px; margin-bottom: 16px; }
+  .header-logo img { height: 52px; }
+  .header-title { text-align: right; }
+  .header-title .title { font-size: 15px; font-weight: bold; color: #1E3A5F; }
+  .header-title .subtitle { font-size: 11px; color: #555; margin-top: 2px; }
+
+  /* Employee info grid */
+  .emp-section { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  .emp-section td { padding: 4px 8px; font-size: 11.5px; vertical-align: top; width: 25%; }
+  .emp-section .lbl { color: #555; }
+  .emp-section .val { font-weight: bold; color: #111; }
+
+  /* Earnings / Deductions */
+  .tables-row { display: flex; gap: 10px; margin-bottom: 0; }
+  .table-wrap { flex: 1; }
+  .sal-table { width: 100%; border-collapse: collapse; }
+  .sal-table th { background: #1E3A5F; color: #fff; padding: 6px 8px; text-align: left; font-size: 11.5px; }
+  .sal-table th.amt { text-align: right; }
+  .sal-table td { padding: 5px 8px; border-bottom: 1px solid #e8e8e8; font-size: 11.5px; }
+  .sal-table td.amt { text-align: right; }
+  .sal-table tr.total td { font-weight: bold; background: #f0f4ff; border-top: 1px solid #c0c8e0; }
+
+  /* Net salary */
+  .net-row { display: flex; justify-content: space-between; align-items: center; background: #1E3A5F; color: #fff; padding: 10px 14px; margin-top: 0; border-top: 2px solid #163060; }
+  .net-row .net-label { font-size: 13px; font-weight: bold; }
+  .net-row .net-amount { font-size: 16px; font-weight: bold; }
+
+  /* In words */
+  .inwords { border: 1px solid #ddd; padding: 7px 12px; font-size: 11px; color: #333; margin-top: 10px; background: #fafafa; }
+  .inwords span { font-weight: bold; color: #1E3A5F; }
+
+  /* Footer */
+  .footer { text-align: center; font-size: 10px; color: #aaa; margin-top: 18px; border-top: 1px dashed #ddd; padding-top: 8px; }
 </style>
 </head>
 <body>
+
+  <!-- Header -->
   <div class="header">
-    <div>
-      <div class="org-name">{{orgName}}</div>
-      <div style="color: #666; font-size: 13px;">{{orgAddress}}</div>
+    <div class="header-logo">
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAIAAAAiOjnJAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAEyGlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSfvu78nIGlkPSdXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQnPz4KPHg6eG1wbWV0YSB4bWxuczp4PSdhZG9iZTpuczptZXRhLyc+CjxyZGY6UkRGIHhtbG5zOnJkZj0naHR0cDovL3d3dy53My5vcmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIyc+CgogPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9JycKICB4bWxuczpBdHRyaWI9J2h0dHA6Ly9ucy5hdHRyaWJ1dGlvbi5jb20vYWRzLzEuMC8nPgogIDxBdHRyaWI6QWRzPgogICA8cmRmOlNlcT4KICAgIDxyZGY6bGkgcmRmOnBhcnNlVHlwZT0nUmVzb3VyY2UnPgogICAgIDxBdHRyaWI6Q3JlYXRlZD4yMDI1LTEwLTIyPC9BdHRyaWI6Q3JlYXRlZD4KICAgICA8QXR0cmliOkV4dElkPmI2MmIzNGFjLThjMmYtNDhlMy04ZmI4LTg0NmZhMDRhZjQ2NDwvQXR0cmliOkV4dElkPgogICAgIDxBdHRyaWI6RmJJZD41MjUyNjU5MTQxNzk1ODA8L0F0dHJpYjpGYklkPgogICAgIDxBdHRyaWI6VG91Y2hUeXBlPjI8L0F0dHJpYjpUb3VjaFR5cGU+CiAgICA8L3JkZjpsaT4KICAgPC9yZGY6U2VxPgogIDwvQXR0cmliOkFkcz4KIDwvcmRmOkRlc2NyaXB0aW9uPgoKIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PScnCiAgeG1sbnM6ZGM9J2h0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvJz4KICA8ZGM6dGl0bGU+CiAgIDxyZGY6QWx0PgogICAgPHJkZjpsaSB4bWw6bGFuZz0neC1kZWZhdWx0Jz5VbnRpdGxlZCBkZXNpZ24gLSAxPC9yZGY6bGk+CiAgIDwvcmRmOkFsdD4KICA8L2RjOnRpdGxlPgogPC9yZGY6RGVzY3JpcHRpb24+CgogPHJkZjpEZXNjcmlwdGlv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" alt="Yaway Technologies" />
     </div>
-    <div style="text-align: right;">
-      <div class="payslip-title">Payslip</div>
-      <div style="color: #666; font-size: 13px;">{{month}} {{year}}</div>
-    </div>
-  </div>
-
-  <div class="employee-section">
-    <div>
-      <div class="field"><div class="label">Employee Name</div><div class="value">{{employeeName}}</div></div>
-      <div class="field"><div class="label">Employee Code</div><div class="value">{{employeeCode}}</div></div>
-      <div class="field"><div class="label">Department</div><div class="value">{{department}}</div></div>
-    </div>
-    <div>
-      <div class="field"><div class="label">Designation</div><div class="value">{{designation}}</div></div>
-      <div class="field"><div class="label">Bank Account</div><div class="value">{{bankAccount}}</div></div>
-      <div class="field"><div class="label">PAN</div><div class="value">{{pan}}</div></div>
+    <div class="header-title">
+      <div class="title">Payslip for the month of {{month}} {{year}}</div>
+      <div class="subtitle">{{orgName}}{{#if orgAddress}} &nbsp;|&nbsp; {{orgAddress}}{{/if}}</div>
     </div>
   </div>
 
-  <table>
-    <thead><tr><th>Earnings</th><th class="amount">Amount (₹)</th><th>Deductions</th><th class="amount">Amount (₹)</th></tr></thead>
-    <tbody>
-      {{#each earningsRows}}
-      <tr>
-        <td>{{this.earningLabel}}</td><td class="amount">{{this.earningAmount}}</td>
-        <td>{{this.deductionLabel}}</td><td class="amount">{{this.deductionAmount}}</td>
-      </tr>
-      {{/each}}
-      <tr class="total-row">
-        <td>Total Earnings</td><td class="amount">{{totalEarnings}}</td>
-        <td>Total Deductions</td><td class="amount">{{totalDeductions}}</td>
-      </tr>
-    </tbody>
+  <!-- Employee Info -->
+  <table class="emp-section">
+    <tr>
+      <td class="lbl">Employee Name</td>
+      <td class="val">{{employeeName}}</td>
+      <td class="lbl">Employee Code</td>
+      <td class="val">{{employeeCode}}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Department</td>
+      <td class="val">{{department}}</td>
+      <td class="lbl">Employment Type</td>
+      <td class="val">{{#if employmentType}}{{employmentType}}{{else}}—{{/if}}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Date of Joining</td>
+      <td class="val">{{#if joiningDate}}{{joiningDate}}{{else}}—{{/if}}</td>
+      <td class="lbl">PAN</td>
+      <td class="val">{{#if pan}}{{pan}}{{else}}—{{/if}}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Bank Account</td>
+      <td class="val">{{#if bankAccount}}{{bankAccount}}{{else}}—{{/if}}</td>
+      <td class="lbl">UAN (PF Number)</td>
+      <td class="val">{{#if pfNumber}}{{pfNumber}}{{else}}—{{/if}}</td>
+    </tr>
+    <tr>
+      <td class="lbl">Days Worked</td>
+      <td class="val">{{daysWorked}}</td>
+      <td class="lbl">LOP Days</td>
+      <td class="val">{{lopDays}}</td>
+    </tr>
   </table>
 
-  <div class="net-pay">
-    <div style="font-size: 14px; margin-bottom: 5px;">Net Pay</div>
-    <div class="amount">₹{{netPay}}</div>
-    <div style="font-size: 12px; margin-top: 5px;">{{netPayWords}}</div>
+  <!-- Earnings & Deductions -->
+  <div class="tables-row">
+    <div class="table-wrap">
+      <table class="sal-table">
+        <thead>
+          <tr><th>Earnings</th><th class="amt">Amount (₹)</th></tr>
+        </thead>
+        <tbody>
+          {{#each earningsRows}}
+          {{#if this.earningLabel}}
+          <tr>
+            <td>{{this.earningLabel}}</td>
+            <td class="amt">{{this.earningAmount}}</td>
+          </tr>
+          {{/if}}
+          {{/each}}
+          <tr class="total">
+            <td>Total Earnings</td>
+            <td class="amt">{{totalEarnings}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table class="sal-table">
+        <thead>
+          <tr><th>Deductions</th><th class="amt">Amount (₹)</th></tr>
+        </thead>
+        <tbody>
+          {{#each earningsRows}}
+          {{#if this.deductionLabel}}
+          <tr>
+            <td>{{this.deductionLabel}}</td>
+            <td class="amt">{{this.deductionAmount}}</td>
+          </tr>
+          {{/if}}
+          {{/each}}
+          <tr class="total">
+            <td>Total Deductions</td>
+            <td class="amt">{{totalDeductions}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
-  <p style="color: #aaa; font-size: 11px; text-align: center; margin-top: 20px;">
+  <!-- Net Salary -->
+  <div class="net-row">
+    <div class="net-label">Net Salary</div>
+    <div class="net-amount">₹ {{netPay}}</div>
+  </div>
+
+  <!-- In Words -->
+  <div class="inwords">
+    <span>In words :</span> {{netPayWords}} (All amounts are in ₹)
+  </div>
+
+  <div class="footer">
     This is a computer-generated payslip and does not require a signature.
-  </p>
+  </div>
+
 </body>
 </html>
