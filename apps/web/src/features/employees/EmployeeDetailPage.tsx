@@ -236,7 +236,7 @@ function FaceRegistrationPanel({ employeeId, hasface }: { employeeId: string; ha
         <p className="mt-1 text-xs text-gray-500">Ask the employee to look directly at the camera.</p>
 
         <div className="relative mt-4 overflow-hidden rounded-xl bg-black">
-          <video ref={videoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" />
+          <video ref={videoRef} autoPlay muted playsInline className="aspect-[4/3] w-full object-cover" style={{ transform: 'scaleX(-1)' }} />
           {/* oval guide */}
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
             <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -282,6 +282,7 @@ function FaceRegistrationPanel({ employeeId, hasface }: { employeeId: string; ha
             src={capturedImage}
             alt="Captured face"
             className="h-32 w-32 rounded-xl border border-gray-200 object-cover shadow-sm"
+            style={{ transform: 'scaleX(-1)' }}
           />
         )}
         <div className="flex-1 space-y-1">
@@ -476,6 +477,7 @@ export default function EmployeeDetailPage() {
             <div><span className="text-gray-500">ESI Number:</span> <span className="text-gray-800">{employee.esiNumber ?? '-'}</span></div>
             <div><span className="text-gray-500">Bank:</span> <span className="text-gray-800">{employee.bankName ?? '-'}</span></div>
             <div><span className="text-gray-500">Account No:</span> <span className="text-gray-800 font-mono">{maskAccount(employee.bankAccountNo)}</span></div>
+            <div><span className="text-gray-500">IFSC Code:</span> <span className="text-gray-800 font-mono">{employee.bankIfsc ?? '-'}</span></div>
           </div>
         </section>
 

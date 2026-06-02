@@ -38,6 +38,7 @@ export default function CyclesPage() {
     { key: 'name', header: 'Cycle Name' },
     { key: 'startDate', header: 'Start', render: (r: any) => r.startDate ? new Date(r.startDate).toLocaleDateString('en-IN') : '-' },
     { key: 'endDate', header: 'End', render: (r: any) => r.endDate ? new Date(r.endDate).toLocaleDateString('en-IN') : '-' },
+    { key: 'reviewType', header: 'Type', render: (r: any) => r.reviewType?.replace(/_/g, ' ') ?? '-' },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status ?? 'DRAFT'} variant={statusColor[r.status ?? 'DRAFT']} /> },
     { key: 'actions', header: '', render: (r: any) => <Link to={`/performance/${r.id}/reviews`} className="text-[#1E3A5F] text-xs hover:underline">View Reviews</Link> },
   ];

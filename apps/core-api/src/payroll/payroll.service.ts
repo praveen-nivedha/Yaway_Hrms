@@ -344,16 +344,31 @@ export class PayrollService {
             employeeCode: true,
             panNumber: true,
             bankAccountNo: true,
+            joiningDate: true,
+            employmentType: true,
+            pfNumber: true,
             department: { select: { name: true } },
           },
         },
       },
     });
 
-    const org = await this.prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { name: true },
-    });
+    const [org, monthlySummary] = await Promise.all([
+      this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { name: true },
+      }),
+      this.prisma.monthlyAttendanceSummary.findUnique({
+        where: {
+          employeeId_periodMonth_periodYear: {
+            employeeId: approved.employeeId,
+            periodMonth: approved.periodMonth,
+            periodYear: approved.periodYear,
+          },
+        },
+        select: { presentDays: true, paidLeaveDays: true },
+      }),
+    ]);
 
     const MONTH_NAMES = ['', 'January', 'February', 'March', 'April', 'May',
       'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -372,6 +387,8 @@ export class PayrollService {
     const totalEarnings = allowances.reduce((s, b) => s + b.amount, 0);
     const totalDeductions = deductions.reduce((s, b) => s + b.amount, 0);
 
+    const daysWorked = (monthlySummary?.presentDays ?? 0) + (monthlySummary?.paidLeaveDays ?? 0);
+
     void this.documentsService.generatePayslip(id, organizationId, {
       orgName: org?.name ?? '',
       employeeName: `${approved.employee.firstName} ${approved.employee.lastName}`,
@@ -379,6 +396,13 @@ export class PayrollService {
       department: approved.employee.department?.name ?? '',
       pan: approved.employee.panNumber ?? undefined,
       bankAccount: approved.employee.bankAccountNo ?? undefined,
+      joiningDate: approved.employee.joiningDate
+        ? approved.employee.joiningDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        : undefined,
+      employmentType: approved.employee.employmentType ?? undefined,
+      pfNumber: approved.employee.pfNumber ?? undefined,
+      daysWorked,
+      lopDays: approved.lopDays,
       month: MONTH_NAMES[approved.periodMonth],
       year: approved.periodYear,
       earningsRows,

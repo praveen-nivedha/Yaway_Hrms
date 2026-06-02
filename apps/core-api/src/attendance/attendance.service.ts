@@ -1103,41 +1103,52 @@ export class AttendanceService {
     });
 
     if (dto.status === CorrectionStatus.APPROVED) {
+      // Fetch existing record so we can use the stored time when only one side is corrected
+      const existing = await this.prisma.attendanceDay.findUnique({
+        where: { employeeId_date: { employeeId: correction.employeeId, date: correction.date } },
+      });
+
+      const effectiveCheckIn = correction.requestedCheckIn ?? existing?.checkIn ?? null;
+      const effectiveCheckOut = correction.requestedCheckOut ?? existing?.checkOut ?? null;
+
       const workedMs =
-        correction.requestedCheckIn && correction.requestedCheckOut
-          ? new Date(correction.requestedCheckOut).getTime() -
-            new Date(correction.requestedCheckIn).getTime()
+        effectiveCheckIn && effectiveCheckOut
+          ? new Date(effectiveCheckOut).getTime() - new Date(effectiveCheckIn).getTime()
           : 0;
 
-      if (workedMs > 0) {
-        const workedMinutes = Math.floor(workedMs / 60000);
-        const shiftMinutes = await this.getEmployeeShiftMinutes(
-          correction.employeeId,
-          organizationId,
-          correction.date,
-        );
-        const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes, shiftMinutes);
-        const status = workedMinutes >= shiftMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.HALF_DAY;
+      const shiftMinutes = await this.getEmployeeShiftMinutes(
+        correction.employeeId,
+        organizationId,
+        correction.date,
+      );
 
-        await this.prisma.attendanceDay.updateMany({
-          where: { employeeId: correction.employeeId, date: correction.date },
-          data: {
-            ...(correction.requestedCheckIn ? { checkIn: correction.requestedCheckIn } : {}),
-            ...(correction.requestedCheckOut ? { checkOut: correction.requestedCheckOut } : {}),
-            workedMinutes,
-            overtimeMinutes,
-            status,
-          },
-        });
-      } else {
-        await this.prisma.attendanceDay.updateMany({
-          where: { employeeId: correction.employeeId, date: correction.date },
-          data: {
-            ...(correction.requestedCheckIn ? { checkIn: correction.requestedCheckIn } : {}),
-            ...(correction.requestedCheckOut ? { checkOut: correction.requestedCheckOut } : {}),
-          },
-        });
-      }
+      const workedMinutes = workedMs > 0 ? Math.floor(workedMs / 60000) : 0;
+      const overtimeMinutes = workedMs > 0 ? this.calculateOvertimeMinutes(workedMinutes, shiftMinutes) : 0;
+      const status = workedMs > 0
+        ? (workedMinutes >= shiftMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.HALF_DAY)
+        : AttendanceStatus.INCOMPLETE;
+
+      await this.prisma.attendanceDay.upsert({
+        where: { employeeId_date: { employeeId: correction.employeeId, date: correction.date } },
+        create: {
+          organizationId,
+          employeeId: correction.employeeId,
+          date: correction.date,
+          checkIn: effectiveCheckIn ?? undefined,
+          checkOut: effectiveCheckOut ?? undefined,
+          workedMinutes,
+          overtimeMinutes,
+          status,
+          checkInMode: AttendanceMode.KIOSK,
+        },
+        update: {
+          ...(correction.requestedCheckIn ? { checkIn: correction.requestedCheckIn } : {}),
+          ...(correction.requestedCheckOut ? { checkOut: correction.requestedCheckOut } : {}),
+          workedMinutes,
+          overtimeMinutes,
+          status,
+        },
+      });
     }
 
     return updated;
