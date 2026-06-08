@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import { useGetSalariesQuery, useSetSalaryMutation, useGetPoliciesQuery } from './payrollApi';
 import { useGetEmployeesQuery } from '../employees/employeesApi';
+import { useAuth } from '@/hooks/useAuth';
 import Table from '@/components/ui/Table';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
@@ -19,19 +20,34 @@ interface SalaryForm {
 }
 
 export default function SalariesPage() {
+  const { isHrAdmin } = useAuth();
   const { data: salaries, isLoading } = useGetSalariesQuery();
   const { data: employees } = useGetEmployeesQuery({});
   const { data: policies } = useGetPoliciesQuery();
   const [setSalary, { isLoading: saving }] = useSetSalaryMutation();
 
   const [modal, setModal] = useState(false);
+  const [editingEmployeeId, setEditingEmployeeId] = useState<string | null>(null);
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<SalaryForm>({
     defaultValues: { tdsRegime: 'NEW', payrollPolicyId: '' },
   });
 
   const openModal = () => {
+    setEditingEmployeeId(null);
     reset({ tdsRegime: 'NEW', payrollPolicyId: '' });
+    setModal(true);
+  };
+
+  const openEdit = (row: any) => {
+    setEditingEmployeeId(row.employeeId);
+    reset({
+      employeeId: row.employeeId,
+      basicSalary: row.basicSalary / 100,
+      grossSalary: row.grossSalary / 100,
+      tdsRegime: row.tdsRegime ?? 'NEW',
+      payrollPolicyId: row.payrollPolicyId ?? '',
+    });
     setModal(true);
   };
 
@@ -68,6 +84,11 @@ export default function SalariesPage() {
     { key: 'grossSalary', header: 'Gross', render: (r: any) => `₹${((r.grossSalary ?? 0) / 100).toLocaleString('en-IN')}` },
     { key: 'tdsRegime', header: 'TDS Regime', render: (r: any) => r.tdsRegime ?? '-' },
     { key: 'policy', header: 'Policy', render: (r: any) => r.policy?.name ?? 'Default' },
+    {
+      key: 'actions', header: '', render: (r: any) => isHrAdmin ? (
+        <Button size="sm" variant="secondary" onClick={() => openEdit(r)}>Edit</Button>
+      ) : null,
+    },
   ];
 
   if (isLoading) return <Spinner />;
@@ -76,16 +97,16 @@ export default function SalariesPage() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-semibold text-gray-900">Employee Salaries</h1>
-        <Button onClick={openModal}>Set Salary</Button>
+        {isHrAdmin && <Button onClick={openModal}>Set Salary</Button>}
       </div>
 
       <Table columns={columns} data={salaries ?? []} />
 
-      <Modal open={modal} onClose={() => setModal(false)} title="Set Employee Salary">
+      <Modal open={modal} onClose={() => { setModal(false); setEditingEmployeeId(null); }} title={editingEmployeeId ? 'Edit Salary' : 'Set Employee Salary'}>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Employee</label>
-            <Select {...register('employeeId', { required: 'Required' })}>
+            <Select {...register('employeeId', { required: 'Required' })} disabled={!!editingEmployeeId}>
               <option value="">Select employee</option>
               {(employees ?? []).map((e: any) => (
                 <option key={e.id} value={e.id}>

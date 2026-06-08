@@ -78,6 +78,8 @@ export default function WorklogAdminPage() {
                     {log.projectName && <span>Project: {log.projectName}</span>}
                     {log.clientName && <span>Client: {log.clientName}</span>}
                     {log.durationMinutes > 0 && <span>Duration: {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m</span>}
+                    {log.startTime && <span>Start: {new Date(log.startTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span>}
+                    {log.endTime && <span>End: {new Date(log.endTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span>}
                   </div>
                 </div>
                 {log.employee && (

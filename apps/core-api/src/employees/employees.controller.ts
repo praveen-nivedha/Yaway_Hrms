@@ -48,7 +48,7 @@ export class EmployeesController {
   }
 
   @Get('tree')
-  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD)
+  @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD, Role.EMPLOYEE)
   getOrgTree(@Req() req: AuthenticatedRequest) {
     return this.employeesService.getOrgTree(req.user.organizationId);
   }

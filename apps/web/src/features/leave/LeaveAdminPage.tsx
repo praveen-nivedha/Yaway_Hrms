@@ -41,6 +41,7 @@ export default function LeaveAdminPage() {
   const [statusFilter, setStatusFilter] = useState('PENDING');
   const [rejectModal, setRejectModal] = useState<{ open: boolean; id: string }>({ open: false, id: '' });
   const [rejectNote, setRejectNote] = useState('');
+  const [viewRequest, setViewRequest] = useState<any>(null);
   const [typeModal, setTypeModal] = useState(false);
   const [editType, setEditType] = useState<any>(null);
   const [holidayModal, setHolidayModal] = useState(false);
@@ -188,14 +189,20 @@ export default function LeaveAdminPage() {
     { key: 'startDate', header: 'From', render: (r: any) => new Date(r.startDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
     { key: 'endDate', header: 'To', render: (r: any) => new Date(r.endDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) },
     { key: 'totalDays', header: 'Days' },
+    { key: 'reason', header: 'Reason', render: (r: any) => <span className="block max-w-[180px] truncate text-gray-600">{r.reason ?? '—'}</span> },
     { key: 'status', header: 'Status', render: (r: any) => <Badge label={r.status} variant={statusColor[r.status] ?? 'gray'} /> },
     {
-      key: 'actions', header: '', render: (r: any) => r.status === 'PENDING' && canApproveLeave ? (
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => handleApprove(r.id)}>Approve</Button>
-          <Button size="sm" variant="danger" onClick={() => setRejectModal({ open: true, id: r.id })}>Reject</Button>
+      key: 'actions', header: '', render: (r: any) => (
+        <div className="flex gap-2 items-center">
+          <button onClick={() => setViewRequest(r)} className="text-xs text-[#1E3A5F] hover:underline">View</button>
+          {r.status === 'PENDING' && canApproveLeave && (
+            <>
+              <Button size="sm" onClick={() => handleApprove(r.id)}>Approve</Button>
+              <Button size="sm" variant="danger" onClick={() => setRejectModal({ open: true, id: r.id })}>Reject</Button>
+            </>
+          )}
         </div>
-      ) : null,
+      ),
     },
   ];
 
@@ -337,6 +344,47 @@ export default function LeaveAdminPage() {
           )}
         </div>
       )}
+
+      {/* View Leave Request Modal */}
+      <Modal open={!!viewRequest} onClose={() => setViewRequest(null)} title="Leave Request Details"
+        footer={<Button variant="secondary" onClick={() => setViewRequest(null)}>Close</Button>}>
+        <div className="space-y-3 text-sm">
+          <div className="flex justify-between">
+            <span className="text-gray-500">Employee</span>
+            <span className="font-medium">{viewRequest?.employee ? `${viewRequest.employee.firstName} ${viewRequest.employee.lastName}` : '—'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-500">Leave Type</span>
+            <span className="font-medium">{viewRequest?.leaveType?.name ?? '—'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-500">From</span>
+            <span className="font-medium">{viewRequest?.startDate ? new Date(viewRequest.startDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-500">To</span>
+            <span className="font-medium">{viewRequest?.endDate ? new Date(viewRequest.endDate).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-500">Days</span>
+            <span className="font-medium">{viewRequest?.totalDays ?? '—'}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-gray-500">Status</span>
+            <Badge label={viewRequest?.status ?? 'PENDING'} variant={statusColor[viewRequest?.status ?? 'PENDING'] ?? 'gray'} />
+          </div>
+          <div>
+            <span className="text-gray-500 block mb-1">Reason</span>
+            <p className="bg-gray-50 rounded p-2 text-gray-800">{viewRequest?.reason ?? '—'}</p>
+          </div>
+          {viewRequest?.rejectionNote && (
+            <div>
+              <span className="text-gray-500 block mb-1">Rejection Note</span>
+              <p className="bg-red-50 rounded p-2 text-red-800">{viewRequest.rejectionNote}</p>
+            </div>
+          )}
+        </div>
+      </Modal>
 
       {/* Reject Modal */}
       <Modal open={rejectModal.open} onClose={() => setRejectModal({ open: false, id: '' })} title="Reject Leave Request"

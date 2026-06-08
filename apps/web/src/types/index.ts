@@ -79,6 +79,7 @@ export interface Employee {
   employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'INTERN';
   attendanceMode: 'IP_WHITELIST' | 'GEO_FENCE' | 'KIOSK';
   joiningDate: string;
+  dateOfBirth?: string | null;
   panNumber?: string;
   aadharNumber?: string;
   pfNumber?: string;

@@ -262,7 +262,7 @@ function KiosksTab() {
   const columns = [
     { key: 'label', header: 'Label' },
     { key: 'deviceToken', header: 'Activation Code' },
-    { key: 'boundDeviceId', header: 'Bound Device', render: (r: any) => r.boundDeviceId ?? '-' },
+    { key: 'boundDeviceId', header: 'Bound Device', render: (r: any) => r.sessions?.[0]?.clientLabel ?? (r.boundDeviceId ? 'Bound (no label)' : '—') },
     { key: 'lastSeenAt', header: 'Last Seen', render: (r: any) => r.lastSeenAt ? new Date(r.lastSeenAt).toLocaleString('en-IN') : '-' },
     { key: 'isActive', header: 'Active', render: (r: any) => r.isActive ? 'Yes' : 'No' },
     { key: 'actions', header: '', render: (r: any) => (

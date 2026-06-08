@@ -117,7 +117,17 @@ export class AttendanceService {
   // --- KioskDevice ---
 
   async findAllKiosks(organizationId: string) {
-    return this.prisma.kioskDevice.findMany({ where: { organizationId } });
+    return this.prisma.kioskDevice.findMany({
+      where: { organizationId },
+      include: {
+        sessions: {
+          where: { revokedAt: null, expiresAt: { gt: new Date() } },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { clientLabel: true },
+        },
+      },
+    });
   }
 
   async createKiosk(organizationId: string, dto: CreateKioskDeviceDto) {
@@ -436,7 +446,7 @@ export class AttendanceService {
       where: { employeeId_date: { employeeId: employee.id, date: today } },
       update: {
         checkIn: new Date(),
-        status: AttendanceStatus.PRESENT,
+        status: AttendanceStatus.INCOMPLETE,
         checkInMode: mode,
         checkInIp: dto.lat === undefined ? ip : null,
         checkInLat: dto.lat ?? null,
@@ -449,7 +459,7 @@ export class AttendanceService {
         employeeId: employee.id,
         date: today,
         checkIn: new Date(),
-        status: AttendanceStatus.PRESENT,
+        status: AttendanceStatus.INCOMPLETE,
         checkInMode: mode,
         checkInIp: dto.lat === undefined ? ip : null,
         checkInLat: dto.lat ?? null,
@@ -920,7 +930,7 @@ export class AttendanceService {
         checkOut: null,
         workedMinutes: 0,
         overtimeMinutes: 0,
-        status: AttendanceStatus.PRESENT,
+        status: AttendanceStatus.INCOMPLETE,
         checkInMode: AttendanceMode.KIOSK,
         checkInIp: ip ?? null,
         checkInLat: null,
@@ -933,7 +943,7 @@ export class AttendanceService {
         employeeId,
         date,
         checkIn: checkInTime,
-        status: AttendanceStatus.PRESENT,
+        status: AttendanceStatus.INCOMPLETE,
         checkInMode: AttendanceMode.KIOSK,
         checkInIp: ip ?? null,
         checkInLat: null,
@@ -1058,6 +1068,17 @@ export class AttendanceService {
           : undefined,
         reason: dto.reason,
       },
+    });
+  }
+
+  async listMyCorrections(userId: string, organizationId: string) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { organizationId, user: { id: userId } },
+    });
+    if (!employee) return [];
+    return this.prisma.attendanceCorrection.findMany({
+      where: { employeeId: employee.id, organizationId },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
