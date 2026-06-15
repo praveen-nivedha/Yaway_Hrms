@@ -442,7 +442,7 @@ export class AttendanceService {
         ).confidence
       : null;
 
-    return this.prisma.attendanceDay.upsert({
+    const record = await this.prisma.attendanceDay.upsert({
       where: { employeeId_date: { employeeId: employee.id, date: today } },
       update: {
         checkIn: new Date(),
@@ -468,6 +468,27 @@ export class AttendanceService {
         faceConfidence,
       },
     });
+
+    if (mode === AttendanceMode.GEO_FENCE || mode === AttendanceMode.IP_WHITELIST) {
+      this.prisma.auditLog.create({
+        data: {
+          organizationId,
+          userId,
+          action: 'CREATE',
+          entity: 'Attendance',
+          entityId: employee.id,
+          changes: {
+            event: 'CHECK_IN',
+            mode,
+            ...(mode === AttendanceMode.IP_WHITELIST ? { ip } : {}),
+            ...(mode === AttendanceMode.GEO_FENCE && dto.lat !== undefined ? { lat: dto.lat, lng: dto.lng } : {}),
+          },
+          ip: ip ?? null,
+        },
+      }).catch(() => {});
+    }
+
+    return record;
   }
 
   async checkOut(userId: string, organizationId: string) {
@@ -491,10 +512,32 @@ export class AttendanceService {
     const overtimeMinutes = this.calculateOvertimeMinutes(workedMinutes, shiftMinutes);
     const status = workedMinutes >= shiftMinutes ? AttendanceStatus.PRESENT : AttendanceStatus.HALF_DAY;
 
-    return this.prisma.attendanceDay.update({
+    const record = await this.prisma.attendanceDay.update({
       where: { id: existing.id },
       data: { checkOut: checkOutTime, workedMinutes, overtimeMinutes, status },
     });
+
+    const mode = employee.attendanceMode;
+    if (mode === AttendanceMode.GEO_FENCE || mode === AttendanceMode.IP_WHITELIST) {
+      this.prisma.auditLog.create({
+        data: {
+          organizationId,
+          userId,
+          action: 'UPDATE',
+          entity: 'Attendance',
+          entityId: employee.id,
+          changes: {
+            event: 'CHECK_OUT',
+            mode,
+            workedMinutes,
+            status,
+          },
+          ip: null,
+        },
+      }).catch(() => {});
+    }
+
+    return record;
   }
 
   async getTodayRecord(userId: string, organizationId: string) {
@@ -1130,7 +1173,12 @@ export class AttendanceService {
       });
 
       const effectiveCheckIn = correction.requestedCheckIn ?? existing?.checkIn ?? null;
-      const effectiveCheckOut = correction.requestedCheckOut ?? existing?.checkOut ?? null;
+      // Don't use an auto-closed checkout (INCOMPLETE record) to compute PRESENT status —
+      // only carry forward the existing checkout if it was from a proper checkout.
+      const effectiveCheckOut =
+        correction.requestedCheckOut ??
+        (existing?.status !== AttendanceStatus.INCOMPLETE ? existing?.checkOut : null) ??
+        null;
 
       const workedMs =
         effectiveCheckIn && effectiveCheckOut

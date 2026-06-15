@@ -32,10 +32,11 @@ export default function LeavePortalPage() {
   const [encashModal, setEncashModal] = useState<{ open: boolean; balance: any }>({ open: false, balance: null });
   const [encashDays, setEncashDays] = useState(1);
   const { data: types } = useGetLeaveTypesQuery();
-  const { data: balances, isLoading: loadingBalances } = useGetLeaveBalancesQuery({});
-  const { data: requests, isLoading: loadingRequests } = useGetLeaveRequestsQuery({
-    employeeId: user?.employeeId || undefined,
-  });
+  const { data: balances, isLoading: loadingBalances } = useGetLeaveBalancesQuery({}, { pollingInterval: 30000 });
+  const { data: requests, isLoading: loadingRequests } = useGetLeaveRequestsQuery(
+    { employeeId: user?.employeeId || undefined },
+    { pollingInterval: 30000 },
+  );
   const [createLeave, { isLoading: submitting }] = useCreateLeaveRequestMutation();
   const [encashLeave, { isLoading: encashing }] = useEncashLeaveMutation();
 

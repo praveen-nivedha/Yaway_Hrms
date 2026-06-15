@@ -91,6 +91,15 @@ export default function EmployeeAttendanceCalendar() {
   attMap.forEach((r) => { if (counts[r.status as keyof typeof counts] !== undefined) counts[r.status as keyof typeof counts]++; });
   const holCount = [...holidayMap.keys()].filter((d) => d.startsWith(monthStr)).length;
 
+  // Count inferred absences: past working days (not today) with no attendance record, holiday, or off-day
+  let inferredAbsentCount = 0;
+  for (let d = 1; d <= new Date(year, month, 0).getDate(); d++) {
+    const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (ds >= todayStr || attMap.has(ds) || holidayMap.has(ds)) continue;
+    const dow = new Date(ds + 'T12:00:00').getDay();
+    if (!offDays.has(dow)) inferredAbsentCount++;
+  }
+
   if (loadingAtt || loadingHol || loadingWw) return <Spinner />;
 
   return (
@@ -109,7 +118,7 @@ export default function EmployeeAttendanceCalendar() {
       <div className="flex flex-wrap gap-2 mb-4">
         {([
           { label: 'Present',    count: counts.PRESENT,     color: 'bg-green-100 text-green-700' },
-          { label: 'Absent',     count: counts.ABSENT,     color: 'bg-red-100 text-red-700' },
+          { label: 'Absent',     count: counts.ABSENT + inferredAbsentCount,     color: 'bg-red-100 text-red-700' },
           { label: 'Half Day',   count: counts.HALF_DAY,   color: 'bg-yellow-100 text-yellow-700' },
           { label: 'On Leave',   count: counts.ON_LEAVE,   color: 'bg-blue-100 text-blue-700' },
           { label: 'Incomplete', count: counts.INCOMPLETE, color: 'bg-orange-100 text-orange-700' },
@@ -140,9 +149,11 @@ export default function EmployeeAttendanceCalendar() {
             const isToday = dateStr === todayStr;
             const isFuture = dateStr > todayStr;
             const isSelected = dateStr === selectedDate;
-            const style = status ? STATUS_STYLE[status] : null;
             const dow = (firstDay + (day - 1)) % 7;
-            const isOffDay = offDays.has(dow) && !status && !holidayName;
+            const isPastWorkday = !isFuture && !isToday && !status && !holidayName && !offDays.has(dow);
+            const displayStatus = status ?? (isPastWorkday ? 'ABSENT' : undefined);
+            const style = displayStatus ? STATUS_STYLE[displayStatus] : null;
+            const isOffDay = offDays.has(dow) && !displayStatus && !holidayName;
 
             return (
               <button
@@ -168,7 +179,7 @@ export default function EmployeeAttendanceCalendar() {
                   {isOffDay && (
                     <span className="text-[9px] text-slate-400 font-medium leading-tight">Off</span>
                   )}
-                  {status && (
+                  {displayStatus && (
                     <span className={`text-[9px] font-medium leading-tight ${style?.text}`}>
                       {style?.label}
                     </span>
@@ -197,16 +208,18 @@ export default function EmployeeAttendanceCalendar() {
                 <p className="text-xs text-purple-600 font-medium mt-0.5">{selectedHoliday}</p>
               )}
             </div>
-            {selectedRecord && (
-              <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLE[selectedRecord.status]?.bg} ${STATUS_STYLE[selectedRecord.status]?.text}`}>
-                {STATUS_STYLE[selectedRecord.status]?.label}
-              </span>
-            )}
+            {(() => {
+              const panelStatus = selectedRecord?.status ?? (
+                selectedDate && selectedDate < todayStr && !selectedHoliday && !offDays.has(new Date(selectedDate + 'T12:00:00').getDay())
+                  ? 'ABSENT' : undefined
+              );
+              return panelStatus ? (
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLE[panelStatus]?.bg} ${STATUS_STYLE[panelStatus]?.text}`}>
+                  {STATUS_STYLE[panelStatus]?.label}
+                </span>
+              ) : null;
+            })()}
           </div>
-
-          {selectedDate && offDays.has(new Date(selectedDate + 'T12:00:00').getDay()) && !selectedRecord && !selectedHoliday && (
-            <p className="text-xs text-slate-400 mt-1">Non-working day</p>
-          )}
 
           {selectedRecord ? (
             <div className="mt-3 grid grid-cols-3 gap-3">
@@ -225,7 +238,13 @@ export default function EmployeeAttendanceCalendar() {
             </div>
           ) : (
             <p className="text-sm text-gray-400 mt-2">
-              {selectedDate > todayStr ? 'Future date' : selectedHoliday ? 'Public holiday — no attendance required' : 'No attendance record for this day'}
+              {selectedDate > todayStr
+                ? 'Future date'
+                : selectedHoliday
+                ? 'Public holiday — no attendance required'
+                : offDays.has(new Date((selectedDate ?? '') + 'T12:00:00').getDay())
+                ? 'Non-working day'
+                : 'Absent — no check-in recorded for this day'}
             </p>
           )}
 

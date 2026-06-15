@@ -38,6 +38,7 @@ const schema = z.object({
   employeeCode: z.string().min(1, 'Employee code required'),
   departmentId: z.string().min(1, 'Department required'),
   joiningDate: z.string().min(1, 'Joining date required'),
+  dateOfBirth: z.string().optional().or(z.literal('')),
   employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT']),
   attendanceMode: z.enum(['IP_WHITELIST', 'GEO_FENCE', 'KIOSK']),
   password: z.string().min(8, 'Password must be at least 8 characters'),
@@ -269,6 +270,7 @@ export default function AddEmployeePage() {
           ))}
         </Select>
         <Input label="Joining Date" type="date" {...register('joiningDate')} error={errors.joiningDate?.message} />
+        <Input label="Date of Birth" type="date" {...register('dateOfBirth')} />
         <Select label="Employment Type" {...register('employmentType')}>
           <option value="FULL_TIME">Full Time</option>
           <option value="PART_TIME">Part Time</option>
@@ -442,6 +444,7 @@ export default function AddEmployeePage() {
               <div className="flex justify-between gap-4"><dt>Email</dt><dd>{values.email || '-'}</dd></div>
               <div className="flex justify-between gap-4"><dt>Department</dt><dd>{selectedDepartmentName}</dd></div>
               <div className="flex justify-between gap-4"><dt>Joining Date</dt><dd>{values.joiningDate}</dd></div>
+              <div className="flex justify-between gap-4"><dt>Date of Birth</dt><dd>{values.dateOfBirth || '-'}</dd></div>
               <div className="flex justify-between gap-4"><dt>Employment Type</dt><dd>{values.employmentType.replace(/_/g, ' ')}</dd></div>
             </dl>
           </div>

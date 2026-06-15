@@ -73,13 +73,13 @@ export default function AppLayout() {
               <Route path="my/salary-advance" element={<SalaryAdvancePage mode="personal" />} />
               <Route path="my/announcements" element={<AnnouncementsPage />} />
               <Route path="my/notifications" element={<NotificationsPage />} />
+              <Route path="employees/org-chart" element={<OrgChartPage />} />
 
               {/* ── MANAGEMENT (blocked for EMPLOYEE) ────── */}
               <Route element={<ManagementGuard />}>
                 <Route path="dashboard" element={<DashboardPage />} />
                 <Route path="employees" element={<EmployeeListPage />} />
                 <Route path="employees/offboarding" element={<EmployeeSeparationsPage />} />
-                <Route path="employees/org-chart" element={<OrgChartPage />} />
                 <Route path="employees/new" element={
                   <RoleRoute roles={['SUPER_ADMIN', 'HR_ADMIN']}>
                     <AddEmployeePage />
