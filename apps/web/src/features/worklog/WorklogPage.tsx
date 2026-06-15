@@ -149,10 +149,20 @@ export default function WorklogPage() {
                 {log.status === 'IN_PROGRESS' && log.startTime && (
                   <TaskTimer startTime={log.startTime} />
                 )}
-                {log.status === 'DONE' && log.durationMinutes != null && log.durationMinutes > 0 && (
-                  <span className="font-mono text-sm font-semibold text-green-700">
-                    {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m
-                  </span>
+                {log.status === 'DONE' && (
+                  <div className="text-right">
+                    {log.durationMinutes != null && log.durationMinutes > 0 && (
+                      <span className="font-mono text-sm font-semibold text-green-700 block">
+                        {Math.floor(log.durationMinutes / 60)}h {log.durationMinutes % 60}m
+                      </span>
+                    )}
+                    {log.startTime && (
+                      <span className="text-xs text-gray-400 block">
+                        {new Date(log.startTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
+                        {log.endTime ? ` – ${new Date(log.endTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}` : ''}
+                      </span>
+                    )}
+                  </div>
                 )}
                 {log.status === 'TODO' && (
                   <>

@@ -70,6 +70,14 @@ export default function FaceScanPage() {
     INCOMPLETE: 'orange',
   };
 
+  const statusLabel: Record<string, string> = {
+    PRESENT: 'Present',
+    ABSENT: 'Absent',
+    HALF_DAY: 'Half Day',
+    ON_LEAVE: 'On Leave',
+    INCOMPLETE: 'Incomplete',
+  };
+
   const columns = [
     {
       key: 'date',
@@ -80,7 +88,7 @@ export default function FaceScanPage() {
       key: 'status',
       header: 'Status',
       render: (row: any) => (
-        <Badge label={row.status} variant={statusColor[row.status] ?? 'gray'} />
+        <Badge label={statusLabel[row.status] ?? row.status} variant={statusColor[row.status] ?? 'gray'} />
       ),
     },
     {
@@ -202,7 +210,11 @@ export default function FaceScanPage() {
             <CheckInTimer checkInTime={todayStatus.checkIn} />
           ) : isCheckedOut ? (
             <div>
-              <p className="text-sm font-medium text-green-700">Attendance complete for today</p>
+              {todayStatus?.status === 'INCOMPLETE' ? (
+                <p className="text-sm font-medium text-orange-700">Check-out missed — attendance marked Incomplete</p>
+              ) : (
+                <p className="text-sm font-medium text-green-700">Attendance complete for today</p>
+              )}
               <p className="text-xs text-gray-400 mt-1">
                 {Math.floor((todayStatus as any).workedMinutes / 60)}h {(todayStatus as any).workedMinutes % 60}m worked
               </p>

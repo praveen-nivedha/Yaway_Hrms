@@ -208,6 +208,12 @@ export class AttendanceController {
     return this.attendanceService.submitCorrection(req.user.id, req.user.organizationId, dto);
   }
 
+  @Get('corrections/mine')
+  @Roles(Role.EMPLOYEE, Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD)
+  listMyCorrections(@Req() req: AuthenticatedRequest) {
+    return this.attendanceService.listMyCorrections(req.user.id, req.user.organizationId);
+  }
+
   @Get('corrections')
   @Roles(Role.SUPER_ADMIN, Role.HR_ADMIN, Role.HR_MANAGER, Role.DEPT_HEAD)
   listCorrections(

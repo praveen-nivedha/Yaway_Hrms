@@ -144,13 +144,14 @@ export class EmployeesService {
       id,
     );
 
-    const { joiningDate, probationEndDate, ...rest } = dto;
+    const { joiningDate, probationEndDate, dateOfBirth, ...rest } = dto;
     return this.prisma.employee.update({
       where: { id },
       data: {
         ...rest,
         ...(joiningDate ? { joiningDate: new Date(joiningDate) } : {}),
         ...(probationEndDate ? { probationEndDate: new Date(probationEndDate) } : {}),
+        ...(dateOfBirth ? { dateOfBirth: new Date(dateOfBirth) } : {}),
       },
     });
   }

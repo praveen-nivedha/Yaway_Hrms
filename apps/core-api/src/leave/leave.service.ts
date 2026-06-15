@@ -178,9 +178,10 @@ export class LeaveService {
         },
       },
     });
-    if (leaveType.isPaid && balance && balance.remaining < totalDays) {
+    const effectiveRemaining = balance?.remaining ?? leaveType.maxDaysPerYear;
+    if (leaveType.isPaid && effectiveRemaining < totalDays) {
       throw new BadRequestException(
-        `Insufficient ${leaveType.code} balance. Available: ${balance.remaining} days`,
+        `Insufficient ${leaveType.code} balance. Available: ${effectiveRemaining} days`,
       );
     }
 
@@ -255,6 +256,8 @@ export class LeaveService {
 
     const year = leaveReq.startDate.getFullYear();
 
+    const leaveType = await this.prisma.leaveType.findUnique({ where: { id: leaveReq.leaveTypeId } });
+
     // Atomically claim PENDING status and deduct balance in one transaction.
     // updateMany with a status condition acts as an optimistic lock — only one
     // concurrent approval succeeds; the second sees count=0 and throws.
@@ -270,6 +273,8 @@ export class LeaveService {
       if (claimed.count === 0) {
         throw new ConflictException('Leave request has already been processed');
       }
+
+      const defaultAllocated = leaveType?.maxDaysPerYear ?? leaveReq.totalDays;
 
       await tx.leaveBalance.upsert({
         where: {
@@ -288,10 +293,9 @@ export class LeaveService {
           employeeId: leaveReq.employeeId,
           leaveTypeId: leaveReq.leaveTypeId,
           year,
-          // No prior balance row — grant exactly what's being consumed (no overdraft)
-          allocated: leaveReq.totalDays,
+          allocated: defaultAllocated,
           used: leaveReq.totalDays,
-          remaining: 0,
+          remaining: defaultAllocated - leaveReq.totalDays,
         },
       });
 
@@ -431,9 +435,32 @@ export class LeaveService {
     });
     if (!employee) return [];
     const year = new Date().getFullYear();
-    return this.prisma.leaveBalance.findMany({
-      where: { organizationId, employeeId: employee.id, year },
-      include: { leaveType: true },
+
+    const [types, rows] = await Promise.all([
+      this.prisma.leaveType.findMany({ where: { organizationId }, orderBy: { code: 'asc' } }),
+      this.prisma.leaveBalance.findMany({
+        where: { organizationId, employeeId: employee.id, year },
+        include: { leaveType: true },
+      }),
+    ]);
+
+    const rowMap = new Map(rows.map((r) => [r.leaveTypeId, r]));
+
+    return types.map((type) => {
+      const row = rowMap.get(type.id);
+      if (row) return row;
+      // No balance row yet — show type defaults so card always appears
+      return {
+        id: null,
+        organizationId,
+        employeeId: employee.id,
+        leaveTypeId: type.id,
+        year,
+        allocated: type.maxDaysPerYear,
+        used: 0,
+        remaining: type.maxDaysPerYear,
+        leaveType: type,
+      };
     });
   }
 

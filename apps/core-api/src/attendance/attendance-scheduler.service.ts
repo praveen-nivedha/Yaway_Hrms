@@ -25,9 +25,9 @@ export class AttendanceSchedulerService {
 
       for (const org of orgs) {
         const result = await this.attendanceService.autoCheckout(org.id);
-        if (result.updated === 0) continue;
-
-        this.logger.log(`Auto-checked out ${result.updated} employee(s) for org ${org.id}`);
+        if (result.updated > 0) {
+          this.logger.log(`Auto-checked out ${result.updated} employee(s) for org ${org.id}`);
+        }
 
         // Send in-app notifications to affected employees
         const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) + 'T00:00:00.000Z');
@@ -77,6 +77,11 @@ export class AttendanceSchedulerService {
               },
             );
           }
+        }
+        // Mark absent all employees who had no check-in at all today
+        const absentResult = await this.attendanceService.autoMarkAbsent(org.id);
+        if (absentResult.marked > 0) {
+          this.logger.log(`Auto-marked ${absentResult.marked} absent for org ${org.id} on ${absentResult.date}`);
         }
       }
     } catch (err) {

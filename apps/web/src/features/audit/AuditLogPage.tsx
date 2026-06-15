@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGetAuditLogsQuery } from './auditApi';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
 import Spinner from '@/components/ui/Spinner';
 
 export default function AuditLogPage() {
@@ -9,6 +10,7 @@ export default function AuditLogPage() {
   const [entity, setEntity] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [viewLog, setViewLog] = useState<any>(null);
   const limit = 20;
 
   const params: any = { page, limit };
@@ -79,8 +81,8 @@ export default function AuditLogPage() {
                       <th className="text-left px-4 py-3 font-medium text-gray-600">User</th>
                       <th className="text-left px-4 py-3 font-medium text-gray-600">Action</th>
                       <th className="text-left px-4 py-3 font-medium text-gray-600">Entity</th>
-                      <th className="text-left px-4 py-3 font-medium text-gray-600">Entity ID</th>
                       <th className="text-left px-4 py-3 font-medium text-gray-600">Changes</th>
+                      <th className="text-left px-4 py-3 font-medium text-gray-600"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -102,9 +104,13 @@ export default function AuditLogPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 font-medium">{log.entity}</td>
-                        <td className="px-4 py-3 text-gray-500 font-mono text-xs">{log.entityId ? log.entityId.slice(0, 8) + '…' : '—'}</td>
-                        <td className="px-4 py-3 text-gray-500 font-mono text-xs max-w-xs truncate">
-                          {log.changes ? JSON.stringify(log.changes).slice(0, 80) + (JSON.stringify(log.changes).length > 80 ? '…' : '') : '—'}
+                        <td className="px-4 py-3 text-gray-500 text-xs max-w-xs truncate">
+                          {log.changes
+                            ? Object.entries(log.changes).slice(0, 3).map(([k, v]) => `${k}: ${v}`).join(' · ') + (Object.keys(log.changes).length > 3 ? ' …' : '')
+                            : '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <button onClick={() => setViewLog(log)} className="text-xs text-[#1E3A5F] hover:underline">View</button>
                         </td>
                       </tr>
                     ))}
@@ -113,6 +119,52 @@ export default function AuditLogPage() {
               </div>
             )}
           </div>
+
+          {/* View Modal */}
+          <Modal open={!!viewLog} onClose={() => setViewLog(null)} title="Audit Log Details"
+            footer={<Button variant="secondary" onClick={() => setViewLog(null)}>Close</Button>}>
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Timestamp</span>
+                <span className="font-medium">{viewLog ? new Date(viewLog.createdAt).toLocaleString('en-IN') : '—'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">User</span>
+                <span className="font-medium">
+                  {viewLog?.userEmail ?? (viewLog?.userId?.startsWith('kiosk:')
+                    ? `Kiosk${viewLog.changes?.employeeCode ? ` · ${viewLog.changes.employeeCode}` : ''}`
+                    : viewLog?.userId ?? '—')}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Action</span>
+                <span className={`px-2 py-0.5 rounded text-xs font-medium ${actionColor[viewLog?.action] ?? 'text-gray-700 bg-gray-100'}`}>{viewLog?.action ?? '—'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Entity</span>
+                <span className="font-medium">{viewLog?.entity ?? '—'}</span>
+              </div>
+              {viewLog?.ip && (
+                <div className="flex justify-between">
+                  <span className="text-gray-500">IP Address</span>
+                  <span className="font-mono text-xs">{viewLog.ip}</span>
+                </div>
+              )}
+              {viewLog?.changes && (
+                <div>
+                  <span className="text-gray-500 block mb-2">Changes</span>
+                  <div className="bg-gray-50 rounded p-3 space-y-1">
+                    {Object.entries(viewLog.changes).map(([k, v]) => (
+                      <div key={k} className="flex gap-2 text-xs">
+                        <span className="text-gray-500 min-w-[120px] shrink-0">{k}</span>
+                        <span className="text-gray-800 break-all">{String(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Modal>
 
           {/* Pagination */}
           <div className="flex items-center justify-between mt-4">

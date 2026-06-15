@@ -39,7 +39,7 @@ function OrgCard({ node }: { node: OrgNode }) {
       </Link>
 
       {hasChildren && (
-        <div className="flex flex-col items-center w-full">
+        <div className="flex flex-col items-center">
           {/* Stem down from parent to horizontal bar */}
           <div className="w-px h-5 bg-gray-300" />
 

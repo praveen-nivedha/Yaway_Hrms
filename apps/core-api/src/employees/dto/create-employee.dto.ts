@@ -101,6 +101,11 @@ export class CreateEmployeeDto {
   @IsDateString()
   probationEndDate?: string;
 
+  @ApiPropertyOptional({ example: '1995-06-15' })
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+
   @ApiProperty({ example: 'Secure@1234' })
   @IsString()
   @MinLength(8)

@@ -37,6 +37,11 @@ export const attendanceApi = api.injectEndpoints({
       query: (body) => ({ url: '/attendance/correction', method: 'POST', body }),
       invalidatesTags: ['Attendance'],
     }),
+    getMyCorrections: builder.query<any[], void>({
+      query: () => '/attendance/corrections/mine',
+      transformResponse: (res: any) => res.data,
+      providesTags: ['Attendance'],
+    }),
     getCorrections: builder.query<any[], { status?: string }>({
       query: (params) => ({ url: '/attendance/corrections', params }),
       transformResponse: (res: any) => res.data,
@@ -57,6 +62,7 @@ export const {
   useGetMonthlyAttendanceQuery,
   useGetTodaySummaryQuery,
   useSubmitCorrectionMutation,
+  useGetMyCorrectionsQuery,
   useGetCorrectionsQuery,
   useReviewCorrectionMutation,
 } = attendanceApi;

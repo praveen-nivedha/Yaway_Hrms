@@ -352,6 +352,7 @@ export default function EmployeeDetailPage() {
       phone: employee.phone ?? '',
       departmentId: employee.departmentId ?? '',
       joiningDate: employee.joiningDate ? employee.joiningDate.slice(0, 10) : '',
+      dateOfBirth: employee.dateOfBirth ? employee.dateOfBirth.slice(0, 10) : '',
       attendanceMode: employee.attendanceMode ?? 'IP_WHITELIST',
       employmentType: employee.employmentType ?? 'FULL_TIME',
       panNumber: employee.panNumber ?? '',
@@ -458,6 +459,7 @@ export default function EmployeeDetailPage() {
             <div><span className="text-gray-500">Phone:</span> <span className="text-gray-800">{employee.phone ?? '-'}</span></div>
             <div><span className="text-gray-500">Department:</span> <span className="text-gray-800">{employee.department?.name ?? '-'}</span></div>
             <div><span className="text-gray-500">Joining Date:</span> <span className="text-gray-800">{new Date(employee.joiningDate).toLocaleDateString('en-IN')}</span></div>
+            <div><span className="text-gray-500">Date of Birth:</span> <span className="text-gray-800">{employee.dateOfBirth ? new Date(employee.dateOfBirth).toLocaleDateString('en-IN', { timeZone: 'UTC' }) : '-'}</span></div>
             <div><span className="text-gray-500">Employment Type:</span> <span className="text-gray-800">{employee.employmentType ?? '-'}</span></div>
             <div><span className="text-gray-500">Attendance Mode:</span> <span className="text-gray-800">{employee.attendanceMode}</span></div>
             <div><span className="text-gray-500">Face Registered:</span> <span className="text-gray-800">{employee.faceEncoding ? 'Yes' : 'No'}</span></div>
@@ -618,6 +620,7 @@ export default function EmployeeDetailPage() {
               </select>
             </div>
             <Input label="Joining Date" type="date" {...register('joiningDate')} />
+            <Input label="Date of Birth" type="date" {...register('dateOfBirth')} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Reports To (Manager)</label>
